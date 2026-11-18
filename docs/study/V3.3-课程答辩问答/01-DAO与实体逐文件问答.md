@@ -1,8 +1,23 @@
 # V3.3 DAO 与实体逐文件答辩问答
 
-本章覆盖 `src/dao`（含 `impl` 子包）的 7 个文件和 `src/entity` 的 4 个文件，共 54 题。初版静态阅读基线为 `21fe14ca8f22416f8a8bf7bc3516f9c45f181c3d`，当时没有运行程序、改变数据文件或重新验证 JDK；本轮已同步 DAO 实现迁包和 User 封装调整。实际验证见 [结构整理实验报告](../../reports/V3.3-面向对象结构整理实验报告.md)，源码中的历史验证注释不能替代本轮运行证据。
+本章覆盖 `src/dao`（含 `impl` 子包）的 7 个文件和 `src/entity` 的 4 个文件，共 54 题。本次逐文件核对以源码提交 `900b1fa` 为准；早期题库的静态阅读基线为 `21fe14ca8f22416f8a8bf7bc3516f9c45f181c3d`。当前内容包含 DAO 实现迁包和 User 封装调整，本次学习资料整理未运行程序、改变数据文件或重新验证 JDK。已有运行验证见 [结构整理实验报告](../../reports/V3.3-面向对象结构整理实验报告.md)，源码中的历史验证注释不能替代本次运行证据。
 
 先读 [00-阅读导航与核心知识](00-阅读导航与核心知识.md)，建立分层、契约、封装的概念，再按本章逐文件复习。业务权限、预约状态迁移和失败补偿的完整过程见 [02-Service逐文件问答](02-Service逐文件问答.md)；文本格式与转义见 [04-工具类逐文件问答](04-工具类逐文件问答.md)。本章的“可改进”表示设计讨论，不表示项目已经实现。
+
+**先学什么：**零基础先在 [00A-Java基础补习](00A-Java基础补习.md) 学会“类与对象→构造器与方法→引用与 `null`→接口与实现→集合泛型→异常→枚举和 Stream”；再在 [00B-软件构造与系统分析设计基础](00B-软件构造与系统分析设计基础.md) 理解“实体承载哪些信息、DAO 负责什么、契约和不变式分别约束什么”。本章的实体可先读，再回到前面的 DAO；正文按文件排列是为了方便查找，不要求第一次学习就按题号顺序硬背。
+
+**按哪些相关主题做题：**每组先指认源码，再用自己的话说出“做什么、为什么这样写、保证到哪里”。同一题列入多个主题时，复用原题，不需要另背一份答案。
+
+| 学习顺序与主题 | 相关文件和题号 | 读完应能说清的关系 |
+| --- | --- | --- |
+| ① 对象先保存什么 | `User` E01—E05、`CampusResource` E06—E10、`ReserveRecord` E11—E16、`ReserveStatus` E17—E20 | 用户、资源、预约分别是什么；字段、标识与状态有什么区别 |
+| ② 谁定义能力，谁完成工作 | 三个 DAO 接口 D05—D16；三个文件实现 D17—D34 | 接口声明操作，`implements` 连接实现；实体不负责读文件 |
+| ③ 对象从哪里来 | `DaoFactory` D01—D04；`FileUserDao` D17—D21；另看 Service 章 S52—S55 | 工厂集中选择实现，单例提供共享实例，首次初始化可能读文件 |
+| ④ 查出来的究竟是什么 | D09—D12、D20、D23—D25、D29—D31；E16、E18 | 新列表、原实体、同 ID、同引用、内容相等不是同一概念 |
+| ⑤ 内存与文件怎样对应 | D07、D15—D16、D22、D26—D28、D32—D34 | `add` 改集合，setter 改对象，`save` 写文件；异常后分别看内存和磁盘 |
+| ⑥ 哪一层保证合法 | E01—E03、E08—E09、E13—E15、E17—E20 | 私有字段、枚举、Service 校验各自只提供部分保证 |
+
+**容易混淆的点：**`User` 是类名，`new User(...)` 创建一个对象，变量保存该对象的引用；`UserDao` 是接口，`FileUserDao` 才是当前文件实现；DAO 不是数据库；`final` 固定字段引用，不冻结对象内容；`findAll()` 的新列表不等于新实体；`save()` 正常返回与两个文件具备事务保证不同。理解这些区别后，再讨论“封装、低耦合、表示泄露”等课程术语，才能落到具体代码。
 
 下表先明确当前实现的共同约定。接口没有写完整的 Javadoc 契约，因此空值、对象共享等细节需要结合实现和调用方确认，不能只凭方法名推断。
 
@@ -64,6 +79,8 @@ classDiagram
 
 这样设计让服务层不用逐处写 `FileResourceDao.getInstance()`，未来替换存储实现时有集中的改动位置。但“有工厂”不等于“符合所有工厂模式”，答辩应先说明实际的创建与获取关系，再给模式命名。
 
+最新代码把接口和工厂放在 `dao`，具体文件类放在 `dao.impl`。`import dao.impl.FileResourceDao` 只是让工厂能用简短类名引用这个类型，不会创建实例。目录中的 `impl` 表达实现层的组织意图；包名本身不会自动禁止其他层导入实现，依赖边界仍要由代码遵守。
+
 ### D02. 返回接口类型如何降低耦合，当前项目是否已经完全实现依赖注入？
 
 `getResourceDao()` 的返回类型是 `ResourceDao`，`ResourceServiceImpl` 也把字段声明为 `ResourceDao`。服务的增删查存代码因而依赖接口，不必知道底层是 `ArrayList` 还是数据库，这体现了面向接口编程与依赖倒置的方向。
@@ -82,6 +99,8 @@ classDiagram
 
 因此工厂只承担“选择并返回当前实现”的职责，不承担系统启动恢复。把异常留给上层有助于避免工厂同时处理交互和数据恢复，但当前也意味着存储初始化失败会影响依赖该 DAO 的服务初始化。系统可用性分析应沿真实初始化链说明，不能因为存在接口就推断有自动容错。
 
+当前控制台入口另有保护：`ConsoleApplication.start()` 先调用三项加载函数，这些函数捕获 `Exception | ExceptionInInitializerError` 并转换为业务错误，启动方法显示错误后返回。因此“工厂不捕获初始化错误”不等于“当前入口完全没有处理启动失败”；这种处理仍是终止本次启动，没有自动修复文件或切换存储。
+
 ## src/dao/UserDao.java
 
 **职责：**定义用户数据访问的最小接口。**关键函数：**`findByUsername(String)`、`add(User)`、`save()`。**依赖：**`User`、`IOException`；由 `FileUserDao` 实现，由 `UserServiceImpl` 使用。源码：[UserDao.java](../../../src/dao/UserDao.java)。
@@ -96,7 +115,7 @@ DAO 是数据访问对象，用来隔离“如何保存和查找数据”。数�
 
 当前 `FileUserDao.findByUsername()` 遍历列表，找不到就返回 `null`。这里“没有匹配记录”是可预期的查询结果，不等于文件读取失败。`login()` 将空结果解释为用户不存在并抛出业务异常，`register()` 则把空结果视为可以继续注册的条件。同一个数据结果在两个用例中有不同含义。
 
-从契约角度，接口签名只写 `User`，没有直接表达可空性；目前是实现和调用方共同遵守判空约定。可以通过文档或以后改用 `Optional<User>` 表达，但不能声称当前接口返回 Optional，也不能让调用方在未判空时直接取密码。
+从契约角度，接口签名只写 `User`，没有直接表达可空性；目前是实现和调用方共同遵守判空约定。可以通过文档或以后改用 `Optional<User>` 表达，但不能声称当前接口返回 Optional，也不能让调用方在未判空时就调用 `user.matchesPassword(...)`。
 
 ### D07. `add` 和 `save` 为什么分开，`throws IOException` 对调用方有什么约束？
 
@@ -216,6 +235,19 @@ Java 类初始化提供初始化阶段的协调，解决的是实例构造与发
 
 但元素没有逐个复制，两个列表仍引用同一批 `CampusResource`。执行 `result.get(0).setStatus("DISABLED")` 会改变 DAO 内存中的资源。这是浅拷贝，不能称为深拷贝、不可变快照或完全隔离；仅改列表包装也无法消除实体引用的共享。[Java 8 ArrayList 集合构造器](https://docs.oracle.com/javase/8/docs/api/java/util/ArrayList.html#ArrayList-java.util.Collection-)
 
+下面用独立内存对象推演同一原理，没有调用项目 DAO 或文件，也不是已执行的测试记录。省略了 `entity.CampusResource`、`java.util.List`、`java.util.ArrayList` 的 import 和外层方法。
+
+```java
+CampusResource room = new CampusResource("R1", "自习室", "房间", "AVAILABLE", "一楼", "安静");
+List<CampusResource> source = new ArrayList<CampusResource>();
+source.add(room);
+List<CampusResource> copy = new ArrayList<CampusResource>(source);
+copy.get(0).setName("讨论室"); // 推演：source.get(0).getName() 也变为“讨论室”
+copy.clear();                  // 推演：copy.size() 是 0，source.size() 仍是 1
+```
+
+关键是两个层次：`source != copy`，但清空前 `source.get(0) == copy.get(0)`。前者说明容器不同，后者说明容器里的元素引用指向同一个对象。
+
 ### D24. `findById()` 为什么返回原对象，答辩时如何解释它的收益与对象泄露？
 
 查找循环匹配 `resource.getId().equals(id)` 后直接返回该对象，因此服务修改返回对象就能修改 DAO 维护的状态。`ResourceServiceImpl.modifyResource()` 和预约审批设置资源占用都利用了这一点，不需要再把对象交回某个 `update()` 方法。
@@ -326,6 +358,8 @@ public final class ReserveDaoWalkthrough {
 
 当前正常注册依赖服务检查账号、密码并固定使用 `student` 角色，所以业务入口有部分约束。登录通过 `matchesPassword` 请求用户对象比较密码，服务不再取出密码自行比较；该方法对非空输入作精确字符串比较，不改变大小写、空格或长度。实体因此封装了一项行为，但仍没有自行维护完整业务不变式。封装强弱应看公开方法允许产生哪些状态，不能只统计 `private` 的数量。
 
+逐词读当前方法 `return candidate != null && candidate.equals(password);`：`candidate` 是本次传入的候选密码，`password` 是当前用户对象保存的字段；先检查候选值不是 `null`，`&&` 左边为假时右边不执行。候选值为 `null` 返回 `false`；保存值为 `null` 且候选值非 `null` 时，`String.equals(null)` 也返回 `false`。注意 `null` 与空字符串 `""` 不同：如果保存值和候选值都是空字符串，这个匹配方法会返回 `true`；登录和注册对空密码的拒绝由 Service 另外执行。这个方法只回答“是否匹配”，没有修改字段、输出密码或执行文件保存。它把一项与用户数据紧密相关的判断放回用户对象，但 `getPassword()` 和 `setPassword()` 仍然存在，不能说密码已经彻底不对外暴露。
+
 ### E02. 角色使用字符串而预约状态使用枚举，有什么实际取舍？
 
 `User.role` 是 `String`，服务通过 `"admin".equals(user.getRole())`、`"student".equals(...)` 判断权限。字符串与文件字段转换直接，适合当前小型实现；但拼写错误和任意文本仍能进入实体，编译器不会阻止 `"studnet"`。把常量放在 equals 左边只能防止角色为 null 时该次比较抛异常，不能验证角色合法。
@@ -347,6 +381,8 @@ public final class ReserveDaoWalkthrough {
 ### E05. 无参构造器、全参构造器和 `toString()` 分别服务什么目的，是否等于 Java 序列化？
 
 全参构造器让注册和文件读取可以一次提供四个字段；无参构造器允许分步创建和赋值，但当前源码没有表明存在某个 ORM 或反射框架强制要求它。`toString()` 则方便人工观察对象，不是严格的文件格式协议，也不承担解析或验证职责。
+
+语法上，`User()` 和 `User(String, String, String, LocalDateTime)` 参数列表不同，属于构造器重载；`this.username = username` 左边是当前对象字段，右边是构造器参数。`@Override` 标注的 `toString()` 则是重写从 `Object` 继承的方法。重载看同名声明的参数列表，重写看子类型对已有实例方法的实现，不能把二者混为一谈。
 
 本类没有实现 `Serializable`，项目保存用户是自定义文本字段编码，而不是 `ObjectOutputStream` 的 Java 对象序列化。因此不能把“有无参构造器、有 getter/setter、能写文件”自动推导为“已经使用 Java 序列化框架”。这些机制应从实际调用工具和接口判断。
 
