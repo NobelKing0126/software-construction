@@ -8,7 +8,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-public class FileResourceDao implements ResourceDao {
+public class FileResourceDao extends AbstractFileDao<CampusResource> implements ResourceDao {
     private static final FileResourceDao INSTANCE;
 
     static {
@@ -19,10 +19,8 @@ public class FileResourceDao implements ResourceDao {
         }
     }
 
-    private final List<CampusResource> resources;
-
     private FileResourceDao() throws IOException {
-        resources = FileUtil.loadResources();
+        super(FileUtil.loadResources());
     }
 
     public static FileResourceDao getInstance() {
@@ -31,31 +29,21 @@ public class FileResourceDao implements ResourceDao {
 
     @Override
     public List<CampusResource> findAll() {
-        return new ArrayList<CampusResource>(resources);
+        return new ArrayList<CampusResource>(items);
     }
 
     @Override
     public CampusResource findById(String id) {
-        for (CampusResource resource : resources) {
-            if (resource.getId().equals(id)) {
-                return resource;
-            }
-        }
-        return null;
-    }
-
-    @Override
-    public void add(CampusResource resource) {
-        resources.add(resource);
+        return findFirst(resource -> resource.getId().equals(id));
     }
 
     @Override
     public void remove(CampusResource resource) {
-        resources.remove(resource);
+        items.remove(resource);
     }
 
     @Override
     public void save() throws IOException {
-        FileUtil.saveResources(resources);
+        FileUtil.saveResources(items);
     }
 }

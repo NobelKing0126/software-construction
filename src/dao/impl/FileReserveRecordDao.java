@@ -8,7 +8,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-public class FileReserveRecordDao implements ReserveRecordDao {
+public class FileReserveRecordDao extends AbstractFileDao<ReserveRecord> implements ReserveRecordDao {
     private static final FileReserveRecordDao INSTANCE;
 
     static {
@@ -19,10 +19,8 @@ public class FileReserveRecordDao implements ReserveRecordDao {
         }
     }
 
-    private final List<ReserveRecord> records;
-
     private FileReserveRecordDao() throws IOException {
-        records = FileUtil.loadReserves();
+        super(FileUtil.loadReserves());
     }
 
     public static FileReserveRecordDao getInstance() {
@@ -31,28 +29,21 @@ public class FileReserveRecordDao implements ReserveRecordDao {
 
     @Override
     public List<ReserveRecord> findAll() {
-        return new ArrayList<ReserveRecord>(records);
+        return new ArrayList<ReserveRecord>(items);
     }
 
     @Override
     public ReserveRecord findById(String id) {
-        return records.stream()
-                .filter(record -> record.getRecordId().equals(id))
-                .findFirst().orElse(null);
-    }
-
-    @Override
-    public void add(ReserveRecord record) {
-        records.add(record);
+        return findFirst(record -> record.getRecordId().equals(id));
     }
 
     @Override
     public void remove(ReserveRecord record) {
-        records.remove(record);
+        items.remove(record);
     }
 
     @Override
     public void save() throws IOException {
-        FileUtil.saveReserves(records);
+        FileUtil.saveReserves(items);
     }
 }

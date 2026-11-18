@@ -7,7 +7,6 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import dao.DaoFactory;
@@ -27,7 +26,7 @@ import service.ReserveRecordService;
 import utils.Result;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
-public class ReserveRecordServiceImpl implements ReserveRecordService {
+public class ReserveRecordServiceImpl extends AbstractService implements ReserveRecordService {
     private static final DateTimeFormatter RESERVE_TIME_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final ReserveRecordServiceImpl INSTANCE = new ReserveRecordServiceImpl();
@@ -51,9 +50,7 @@ public class ReserveRecordServiceImpl implements ReserveRecordService {
 
     @Override
     public void requireAdminReserveAccess(User user) {
-        if (!"admin".equals(user.getRole())) {
-            throw new PermissionDeniedException("权限不足，仅管理员可以审核或查询全部预约。");
-        }
+        requireRole(user, "权限不足，仅管理员可以审核或查询全部预约。", "admin");
     }
 
     @Override
@@ -81,7 +78,7 @@ public class ReserveRecordServiceImpl implements ReserveRecordService {
     @Override
     public Result<List<ReserveRecord>> queryMyReserves(User user) {
         ensureStudent(user);
-        return collectReserveQuery(records.findAll().stream()
+        return collectQuery(records.findAll().stream()
                 .filter(record -> user.getUsername().equals(record.getApplicantUsername())),
                 "查询我的预约成功。", "当前没有预约记录。");
     }
@@ -104,14 +101,14 @@ public class ReserveRecordServiceImpl implements ReserveRecordService {
     @Override
     public Result<List<ReserveRecord>> queryAllReserves(User user) {
         ensureAdmin(user);
-        return collectReserveQuery(records.findAll().stream(),
+        return collectQuery(records.findAll().stream(),
                 "查询全部预约成功。", "当前没有预约记录。");
     }
 
     @Override
     public Result<List<ReserveRecord>> queryPendingReserves(User user) {
         requireAdminReserveAccess(user);
-        return collectReserveQuery(records.findAll().stream()
+        return collectQuery(records.findAll().stream()
                 .filter(record -> record.getStatus() == ReserveStatus.PENDING),
                 "查询待审核预约成功。", "当前没有待审核预约。");
     }
@@ -162,7 +159,7 @@ public class ReserveRecordServiceImpl implements ReserveRecordService {
         } else {
             throw new BusinessException("查询条件无效，请输入 1、2 或 3。");
         }
-        return collectReserveQuery(matched, "预约查询成功。", "未找到匹配的预约记录。");
+        return collectQuery(matched, "预约查询成功。", "未找到匹配的预约记录。");
     }
 
     private void validateSubmission(String resourceId, LocalDateTime start, LocalDateTime end) {
@@ -223,12 +220,6 @@ public class ReserveRecordServiceImpl implements ReserveRecordService {
                 && record.getResourceId().equals(other.getResourceId())
                 && other.getStatus() == ReserveStatus.PASS);
         return otherPass ? null : resource;
-    }
-
-    private Result<List<ReserveRecord>> collectReserveQuery(
-            Stream<ReserveRecord> stream, String successMsg, String emptyMsg) {
-        List<ReserveRecord> matched = stream.collect(Collectors.toList());
-        return Result.success(matched.isEmpty() ? emptyMsg : successMsg, matched);
     }
 
     private boolean hasPassRecord(String resourceId) {
@@ -319,14 +310,10 @@ public class ReserveRecordServiceImpl implements ReserveRecordService {
     }
 
     private void ensureStudent(User user) {
-        if (!"student".equals(user.getRole())) {
-            throw new PermissionDeniedException("权限不足，仅学生可以办理个人预约。");
-        }
+        requireRole(user, "权限不足，仅学生可以办理个人预约。", "student");
     }
 
     private void ensureAdmin(User user) {
-        if (!"admin".equals(user.getRole())) {
-            throw new PermissionDeniedException("权限不足，仅管理员可以管理校园资源。");
-        }
+        requireRole(user, "权限不足，仅管理员可以管理校园资源。", "admin");
     }
 }

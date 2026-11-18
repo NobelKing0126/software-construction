@@ -8,14 +8,13 @@ import dao.UserDao;
 import entity.User;
 import exception.ParameterEmptyException;
 import exception.PasswordErrorException;
-import exception.PermissionDeniedException;
 import exception.UserAlreadyExistsException;
 import exception.UserNotFoundException;
 import service.UserService;
 import utils.Result;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
-public class UserServiceImpl implements UserService {
+public class UserServiceImpl extends AbstractService implements UserService {
     private static final UserServiceImpl INSTANCE = new UserServiceImpl();
 
     private final UserDao users;
@@ -66,9 +65,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public void requireResourceAccess(User user) {
-        if (!"admin".equals(user.getRole()) && !"student".equals(user.getRole())) {
-            throw new PermissionDeniedException("当前账号角色无资源操作权限。");
-        }
+        requireRole(user, "当前账号角色无资源操作权限。", "admin", "student");
     }
 
     private boolean isUsernameValid(String username) {

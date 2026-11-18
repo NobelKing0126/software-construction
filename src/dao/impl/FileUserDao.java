@@ -5,9 +5,8 @@ import entity.User;
 import utils.FileUtil;
 
 import java.io.IOException;
-import java.util.List;
 
-public class FileUserDao implements UserDao {
+public class FileUserDao extends AbstractFileDao<User> implements UserDao {
     private static final FileUserDao INSTANCE;
 
     static {
@@ -18,10 +17,8 @@ public class FileUserDao implements UserDao {
         }
     }
 
-    private final List<User> users;
-
     private FileUserDao() throws IOException {
-        users = FileUtil.loadUsers();
+        super(FileUtil.loadUsers());
     }
 
     public static FileUserDao getInstance() {
@@ -30,21 +27,11 @@ public class FileUserDao implements UserDao {
 
     @Override
     public User findByUsername(String username) {
-        for (User user : users) {
-            if (user.getUsername().equals(username)) {
-                return user;
-            }
-        }
-        return null;
-    }
-
-    @Override
-    public void add(User user) {
-        users.add(user);
+        return findFirst(user -> user.getUsername().equals(username));
     }
 
     @Override
     public void save() throws IOException {
-        FileUtil.saveUsers(users);
+        FileUtil.saveUsers(items);
     }
 }

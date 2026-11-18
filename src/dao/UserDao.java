@@ -1,12 +1,7 @@
 package dao;
 
 import entity.User;
-import java.io.IOException;
 
-public interface UserDao {
+public interface UserDao extends BaseDao<User> {
     User findByUsername(String username);
-
-    void add(User user);
-
-    void save() throws IOException;
 }

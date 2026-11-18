@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import dao.DaoFactory;
@@ -16,13 +15,12 @@ import entity.User;
 import exception.BusinessException;
 import exception.InvalidResourceStatusException;
 import exception.ParameterEmptyException;
-import exception.PermissionDeniedException;
 import exception.ResourceNotFoundException;
 import service.ResourceService;
 import utils.Result;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
-public class ResourceServiceImpl implements ResourceService {
+public class ResourceServiceImpl extends AbstractService implements ResourceService {
     private static final ResourceServiceImpl INSTANCE = new ResourceServiceImpl();
 
     private final ResourceDao resources;
@@ -62,9 +60,7 @@ public class ResourceServiceImpl implements ResourceService {
 
     @Override
     public Result<List<CampusResource>> queryAvailableResources(User user) {
-        if (!"student".equals(user.getRole())) {
-            throw new PermissionDeniedException("只有学生可以查询可预约资源。");
-        }
+        requireRole(user, "只有学生可以查询可预约资源。", "student");
         return collectResourceQuery(resources.findAll().stream()
                 .filter(resource -> "AVAILABLE".equals(resource.getStatus())),
                 "查询可预约资源成功。", "当前没有可预约资源。");
@@ -73,9 +69,7 @@ public class ResourceServiceImpl implements ResourceService {
     @Override
     public Result<List<CampusResource>> queryResourcesByName(User user, String keyword) {
         boolean admin = "admin".equals(user.getRole());
-        if (!admin && !"student".equals(user.getRole())) {
-            throw new PermissionDeniedException("当前账号角色无资源操作权限。");
-        }
+        requireRole(user, "当前账号角色无资源操作权限。", "admin", "student");
         if (keyword == null || keyword.isEmpty()) {
             throw new ParameterEmptyException("资源名称关键词不能为空。");
         }
@@ -87,9 +81,7 @@ public class ResourceServiceImpl implements ResourceService {
 
     @Override
     public Result<CampusResource> queryResourceById(User user, String id) {
-        if (!"admin".equals(user.getRole()) && !"student".equals(user.getRole())) {
-            throw new PermissionDeniedException("当前账号角色无资源操作权限。");
-        }
+        requireRole(user, "当前账号角色无资源操作权限。", "admin", "student");
         Result<CampusResource> found = findResourceById(id);
         if ("student".equals(user.getRole()) && found.isSuccess()
                 && !"AVAILABLE".equals(found.getData().getStatus())) {
@@ -154,10 +146,8 @@ public class ResourceServiceImpl implements ResourceService {
 
     private Result<List<CampusResource>> collectResourceQuery(
             Stream<CampusResource> stream, String successMsg, String emptyMsg) {
-        List<CampusResource> matched = stream
-                .sorted(Comparator.comparing(CampusResource::getId))
-                .collect(Collectors.toList());
-        return Result.success(matched.isEmpty() ? emptyMsg : successMsg, matched);
+        return collectQuery(stream.sorted(Comparator.comparing(CampusResource::getId)),
+                successMsg, emptyMsg);
     }
 
     private Result<CampusResource> findResourceById(String id) {
@@ -183,8 +173,6 @@ public class ResourceServiceImpl implements ResourceService {
     }
 
     private void ensureAdmin(User user) {
-        if (!"admin".equals(user.getRole())) {
-            throw new PermissionDeniedException("权限不足，仅管理员可以管理校园资源。");
-        }
+        requireRole(user, "权限不足，仅管理员可以管理校园资源。", "admin");
     }
 }
