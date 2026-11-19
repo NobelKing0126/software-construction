@@ -1,9 +1,6 @@
 package service.impl;
 
-import java.io.IOException;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,10 +10,15 @@ import dao.DaoFactory;
 import dao.ReserveRecordDao;
 import dao.ResourceDao;
 import entity.CampusResource;
+import entity.AuditDecision;
 import entity.ReserveRecord;
+import entity.ReserveQueryField;
 import entity.ReserveStatus;
+import entity.ResourceStatus;
 import entity.User;
+import entity.UserRole;
 import exception.BusinessException;
+import exception.DataAccessException;
 import exception.InvalidReserveStatusException;
 import exception.ParameterEmptyException;
 import exception.PermissionDeniedException;
@@ -27,8 +29,6 @@ import utils.Result;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public class ReserveRecordServiceImpl extends AbstractService implements ReserveRecordService {
-    private static final DateTimeFormatter RESERVE_TIME_FORMAT =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final ReserveRecordServiceImpl INSTANCE = new ReserveRecordServiceImpl();
 
     private final ReserveRecordDao records;
@@ -50,16 +50,7 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
 
     @Override
     public void requireAdminReserveAccess(User user) {
-        requireRole(user, "权限不足，仅管理员可以审核或查询全部预约。", "admin");
-    }
-
-    @Override
-    public LocalDateTime parseReserveTime(String value) {
-        try {
-            return LocalDateTime.parse(value.trim(), RESERVE_TIME_FORMAT);
-        } catch (DateTimeParseException e) {
-            throw new BusinessException("时间格式错误，请使用 yyyy-MM-dd HH:mm。");
-        }
+        requireRole(user, "权限不足，仅管理员可以审核或查询全部预约。", UserRole.ADMIN);
     }
 
     @Override
@@ -94,7 +85,7 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
         requireTransition(record.getStatus(), ReserveStatus.CANCEL);
 
         CampusResource resource = findResourceToRelease(record);
-        updateReserveStatus(record, ReserveStatus.CANCEL, resource, "AVAILABLE", null);
+        updateReserveStatus(record, ReserveStatus.CANCEL, resource, ResourceStatus.AVAILABLE, null);
         return Result.success("预约取消成功。", record);
     }
 
@@ -114,17 +105,17 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     }
 
     @Override
-    public Result<ReserveRecord> auditReserve(User user, String recordId, String decision,
+    public Result<ReserveRecord> auditReserve(User user, String recordId, AuditDecision decision,
             String rejectReason) {
         ensureAdmin(user);
         ReserveRecord record = Optional.ofNullable(records.findById(recordId))
                 .orElseThrow(() -> new BusinessException("预约记录不存在，无法审核。"));
-        ReserveStatus nextStatus = "2".equals(decision) ? ReserveStatus.REJECT : ReserveStatus.PASS;
-        requireTransition(record.getStatus(), nextStatus);
-        if (!"1".equals(decision) && !"2".equals(decision)) {
-            throw new BusinessException("审核选项无效，请输入 1 或 2。");
+        if (decision == null) {
+            throw new BusinessException("审核决定不能为空。");
         }
-        if ("2".equals(decision)) {
+        ReserveStatus nextStatus = decision == AuditDecision.REJECT ? ReserveStatus.REJECT : ReserveStatus.PASS;
+        requireTransition(record.getStatus(), nextStatus);
+        if (decision == AuditDecision.REJECT) {
             if (rejectReason == null || rejectReason.trim().isEmpty()) {
                 throw new ParameterEmptyException("驳回原因不能为空。");
             }
@@ -133,31 +124,38 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
         }
 
         CampusResource resource = requireApprovableResource(record);
-        updateReserveStatus(record, ReserveStatus.PASS, resource, "OCCUPIED", "");
+        updateReserveStatus(record, ReserveStatus.PASS, resource, ResourceStatus.OCCUPIED, "");
         return Result.success("预约审核通过。", record);
     }
 
     @Override
-    public Result<List<ReserveRecord>> queryReserves(User user, String field, String value) {
+    public Result<List<ReserveRecord>> queryReserves(User user, ReserveQueryField field, String value) {
         ensureAdmin(user);
         if (value == null || value.isEmpty()) {
             throw new ParameterEmptyException("预约查询值不能为空。");
         }
+        if (field == null) {
+            throw new BusinessException("预约查询条件不能为空。");
+        }
         Stream<ReserveRecord> matched = records.findAll().stream();
-        if ("1".equals(field)) {
-            matched = matched.filter(record -> value.equals(record.getResourceId()));
-        } else if ("2".equals(field)) {
-            matched = matched.filter(record -> value.equals(record.getApplicantUsername()));
-        } else if ("3".equals(field)) {
-            ReserveStatus status;
-            try {
-                status = ReserveStatus.valueOf(value);
-            } catch (IllegalArgumentException e) {
-                throw new BusinessException("预约状态无效，请输入 PENDING、PASS、REJECT 或 CANCEL。");
-            }
-            matched = matched.filter(record -> status == record.getStatus());
-        } else {
-            throw new BusinessException("查询条件无效，请输入 1、2 或 3。");
+        switch (field) {
+            case RESOURCE_ID:
+                matched = matched.filter(record -> value.equals(record.getResourceId()));
+                break;
+            case APPLICANT:
+                matched = matched.filter(record -> value.equals(record.getApplicantUsername()));
+                break;
+            case STATUS:
+                ReserveStatus status;
+                try {
+                    status = ReserveStatus.valueOf(value);
+                } catch (IllegalArgumentException e) {
+                    throw new BusinessException("预约状态无效，请输入 PENDING、PASS、REJECT 或 CANCEL。");
+                }
+                matched = matched.filter(record -> status == record.getStatus());
+                break;
+            default:
+                throw new BusinessException("预约查询条件无效。");
         }
         return collectQuery(matched, "预约查询成功。", "未找到匹配的预约记录。");
     }
@@ -166,6 +164,9 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
         CampusResource resource = resources.findById(resourceId);
         if (resource == null) {
             throw new ResourceNotFoundException("资源不存在，无法提交预约。");
+        }
+        if (start == null || end == null) {
+            throw new ParameterEmptyException("预约开始时间和结束时间不能为空。");
         }
         if (!start.isBefore(end)) {
             throw new BusinessException("开始时间必须早于结束时间。");
@@ -176,7 +177,7 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
         if (hasPassConflict(resourceId, start, end)) {
             throw new ResourceOccupiedException("预约时间冲突：该资源已有已通过的预约。");
         }
-        if (!"AVAILABLE".equals(resource.getStatus())) {
+        if (resource.getStatus() != ResourceStatus.AVAILABLE) {
             throw new ResourceOccupiedException("资源当前不可预约。");
         }
     }
@@ -184,8 +185,8 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     private void addAndSaveReserve(ReserveRecord record) {
         records.add(record);
         try {
-            saveReserves();
-        } catch (BusinessException e) {
+            records.save();
+        } catch (DataAccessException e) {
             records.remove(record);
             throw e;
         }
@@ -200,9 +201,9 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
                 record.getReserveStartTime(), record.getReserveEndTime())) {
             throw new ResourceOccupiedException("预约时间冲突：该资源已有已通过的预约。");
         }
-        boolean otherPass = hasPassRecord(record.getResourceId());
-        if (!"AVAILABLE".equals(resource.getStatus())
-                && !(otherPass && "OCCUPIED".equals(resource.getStatus()))) {
+        boolean otherPass = records.existsPassedByResourceId(record.getResourceId());
+        if (resource.getStatus() != ResourceStatus.AVAILABLE
+                && !(otherPass && resource.getStatus() == ResourceStatus.OCCUPIED)) {
             throw new ResourceOccupiedException("资源当前不可审核通过。");
         }
         return resource;
@@ -222,11 +223,6 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
         return otherPass ? null : resource;
     }
 
-    private boolean hasPassRecord(String resourceId) {
-        return records.findAll().stream().anyMatch(record -> resourceId.equals(record.getResourceId())
-                && record.getStatus() == ReserveStatus.PASS);
-    }
-
     private boolean hasPassConflict(String resourceId, LocalDateTime start, LocalDateTime end) {
         return records.findAll().stream().anyMatch(record -> resourceId.equals(record.getResourceId())
                 && record.getStatus() == ReserveStatus.PASS
@@ -243,11 +239,7 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     }
 
     private void requireTransition(ReserveStatus current, ReserveStatus next) {
-        boolean allowed = current == ReserveStatus.PENDING
-                && (next == ReserveStatus.PASS || next == ReserveStatus.REJECT
-                        || next == ReserveStatus.CANCEL)
-                || current == ReserveStatus.PASS && next == ReserveStatus.CANCEL;
-        if (!allowed) {
+        if (!current.canTransitionTo(next)) {
             if (next == ReserveStatus.CANCEL) {
                 throw new InvalidReserveStatusException("当前预约状态不可取消。");
             }
@@ -259,11 +251,11 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     }
 
     private void updateReserveStatus(ReserveRecord record, ReserveStatus nextStatus,
-            CampusResource resource, String nextResourceStatus, String rejectReason) {
+            CampusResource resource, ResourceStatus nextResourceStatus, String rejectReason) {
         ReserveStatus oldStatus = record.getStatus();
         String oldRejectReason = record.getRejectReason();
         LocalDateTime oldAuditTime = record.getAuditTime();
-        String oldResourceStatus = resource == null ? null : resource.getStatus();
+        ResourceStatus oldResourceStatus = resource == null ? null : resource.getStatus();
         record.setStatus(nextStatus);
         // 取消仅改变状态，保留已有审核信息；审核失败时三个字段一起恢复。
         if (nextStatus == ReserveStatus.PASS || nextStatus == ReserveStatus.REJECT) {
@@ -280,7 +272,7 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
             if (resource != null) {
                 resources.save();
             }
-        } catch (IOException e) {
+        } catch (DataAccessException e) {
             record.setStatus(oldStatus);
             record.setRejectReason(oldRejectReason);
             record.setAuditTime(oldAuditTime);
@@ -290,30 +282,22 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
             if (reserveSaved) {
                 try {
                     records.save();
-                } catch (IOException rollbackError) {
-                    throw new BusinessException(
-                            "数据保存失败且预约状态恢复失败，请检查 reserve.txt 和 resource.txt。");
+                } catch (DataAccessException rollbackError) {
+                    DataAccessException failure = new DataAccessException(
+                            "数据保存失败且预约状态恢复失败，请联系管理员检查数据。", e);
+                    failure.addSuppressed(rollbackError);
+                    throw failure;
                 }
             }
-            throw new BusinessException(reserveSaved
-                    ? "资源数据保存失败，请检查 resource.txt。"
-                    : "预约数据保存失败，请检查 reserve.txt。");
-        }
-    }
-
-    private void saveReserves() {
-        try {
-            records.save();
-        } catch (IOException e) {
-            throw new BusinessException("预约数据保存失败，请检查 reserve.txt。");
+            throw e;
         }
     }
 
     private void ensureStudent(User user) {
-        requireRole(user, "权限不足，仅学生可以办理个人预约。", "student");
+        requireRole(user, "权限不足，仅学生可以办理个人预约。", UserRole.STUDENT);
     }
 
     private void ensureAdmin(User user) {
-        requireRole(user, "权限不足，仅管理员可以管理校园资源。", "admin");
+        requireRole(user, "权限不足，仅管理员可以管理校园资源。", UserRole.ADMIN);
     }
 }

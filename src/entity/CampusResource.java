@@ -5,14 +5,14 @@ public class CampusResource {
     private String id;
     private String name;
     private String type;
-    private String status;
+    private ResourceStatus status;
     private String location;
     private String description;
 
     public CampusResource() {
     }
 
-    public CampusResource(String id, String name, String type, String status,
+    public CampusResource(String id, String name, String type, ResourceStatus status,
             String location, String description) {
         this.id = id;
         this.name = name;
@@ -46,11 +46,11 @@ public class CampusResource {
         this.type = type;
     }
 
-    public String getStatus() {
+    public ResourceStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(ResourceStatus status) {
         this.status = status;
     }
 

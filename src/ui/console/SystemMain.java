@@ -1,13 +1,9 @@
 package ui.console;
 
 import dao.DaoFactory;
-import dao.ReserveRecordDao;
-import dao.ResourceDao;
-import dao.UserDao;
-import exception.BusinessException;
+import exception.DataAccessException;
 import service.ServiceFactory;
 import service.UserService;
-import utils.Result;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public class SystemMain {
@@ -21,14 +17,26 @@ public class SystemMain {
 
     private static boolean initializeData() {
         try {
-            loadUsers();
-            loadResources();
-            loadReserves();
+            DaoFactory.getUserDao();
+            DaoFactory.getResourceDao();
+            DaoFactory.getReserveRecordDao();
             return true;
-        } catch (BusinessException e) {
-            ConsoleOutput.showResult(Result.fail(e.getMessage()));
-            return false;
+        } catch (DataAccessException e) {
+            ConsoleOutput.showFailure(e.getMessage());
+        } catch (ExceptionInInitializerError e) {
+            Throwable cause = e.getCause();
+            while (cause != null && !(cause instanceof DataAccessException)) {
+                cause = cause.getCause();
+            }
+            if (cause instanceof DataAccessException) {
+                ConsoleOutput.showFailure(cause.getMessage());
+            } else {
+                ConsoleOutput.showUnexpectedFailure(e);
+            }
+        } catch (RuntimeException e) {
+            ConsoleOutput.showUnexpectedFailure(e);
         }
+        return false;
     }
 
     private static ConsoleSession createSession() {
@@ -36,29 +44,5 @@ public class SystemMain {
         ResourceConsole resourceConsole = new ResourceConsole(ServiceFactory.getResourceService());
         ReserveConsole reserveConsole = new ReserveConsole(ServiceFactory.getReserveRecordService());
         return new ConsoleSession(userService, resourceConsole, reserveConsole);
-    }
-
-    private static UserDao loadUsers() {
-        try {
-            return DaoFactory.getUserDao();
-        } catch (Exception | ExceptionInInitializerError e) {
-            throw new BusinessException("用户数据加载失败，请检查 user.txt。");
-        }
-    }
-
-    private static ResourceDao loadResources() {
-        try {
-            return DaoFactory.getResourceDao();
-        } catch (Exception | ExceptionInInitializerError e) {
-            throw new BusinessException("资源数据加载失败，请检查 resource.txt。");
-        }
-    }
-
-    private static ReserveRecordDao loadReserves() {
-        try {
-            return DaoFactory.getReserveRecordDao();
-        } catch (Exception | ExceptionInInitializerError e) {
-            throw new BusinessException("预约数据加载失败，请检查 reserve.txt。");
-        }
     }
 }

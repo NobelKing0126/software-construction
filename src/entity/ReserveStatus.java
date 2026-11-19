@@ -5,5 +5,10 @@ public enum ReserveStatus {
     PENDING,
     PASS,
     REJECT,
-    CANCEL
+    CANCEL;
+
+    public boolean canTransitionTo(ReserveStatus next) {
+        return this == PENDING && (next == PASS || next == REJECT || next == CANCEL)
+                || this == PASS && next == CANCEL;
+    }
 }

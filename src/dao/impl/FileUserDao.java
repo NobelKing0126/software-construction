@@ -2,27 +2,39 @@ package dao.impl;
 
 import dao.UserDao;
 import entity.User;
-import utils.FileUtil;
+import entity.UserRole;
 
-import java.io.IOException;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 public class FileUserDao extends AbstractFileDao<User> implements UserDao {
-    private static final FileUserDao INSTANCE;
+    private static final String FILE_NAME = "user.txt";
+    private static final FileUserDao INSTANCE = new FileUserDao();
 
-    static {
-        try {
-            INSTANCE = new FileUserDao();
-        } catch (IOException e) {
-            throw new ExceptionInInitializerError(e);
-        }
-    }
-
-    private FileUserDao() throws IOException {
-        super(FileUtil.loadUsers());
+    private FileUserDao() {
+        super(FILE_NAME, FileUserDao::parseRecords, FileUserDao::formatRecord);
     }
 
     public static FileUserDao getInstance() {
         return INSTANCE;
+    }
+
+    private static List<User> parseRecords(List<String[]> records) {
+        List<User> users = new ArrayList<User>();
+        for (String[] fields : records) {
+            if (fields.length != 4) {
+                throw new IllegalArgumentException("用户数据文件格式错误。");
+            }
+            users.add(new User(fields[0], fields[1], UserRole.fromCode(fields[2]),
+                    LocalDateTime.parse(fields[3])));
+        }
+        return users;
+    }
+
+    private static String[] formatRecord(User user) {
+        return new String[] {user.getUsername(), user.getPassword(), user.getRole().getCode(),
+                user.getRegisterTime().toString()};
     }
 
     @Override
@@ -31,7 +43,7 @@ public class FileUserDao extends AbstractFileDao<User> implements UserDao {
     }
 
     @Override
-    public void save() throws IOException {
-        FileUtil.saveUsers(items);
+    public void remove(User user) {
+        items.remove(user);
     }
 }

@@ -2,6 +2,9 @@ package ui.console;
 
 import java.util.List;
 
+import entity.CampusResource;
+import entity.ReserveRecord;
+import entity.User;
 import utils.Result;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
@@ -53,11 +56,61 @@ final class ConsoleOutput {
         if (result.isSuccess() && result.getData() != null) {
             if (result.getData() instanceof List<?>) {
                 for (Object item : (List<?>) result.getData()) {
-                    System.out.println(item);
+                    System.out.println(format(item));
                 }
             } else {
-                System.out.println(result.getData());
+                System.out.println(format(result.getData()));
             }
         }
+    }
+
+    static void showFailure(String message) {
+        showResult(Result.fail(message));
+    }
+
+    static void showUnexpectedFailure(Throwable error) {
+        showFailure("系统操作失败，请稍后重试。");
+        // 诊断仅输出异常类型和调用位置，避免异常消息包含输入数据。
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            System.err.println(cause.getClass().getName());
+            for (StackTraceElement frame : cause.getStackTrace()) {
+                System.err.println("\tat " + frame);
+            }
+        }
+    }
+
+    private static String format(Object value) {
+        if (value instanceof User) {
+            User user = (User) value;
+            return "User{username='" + user.getUsername() + '\''
+                    + ", role='" + (user.getRole() == null ? null : user.getRole().getCode()) + '\''
+                    + ", registerTime=" + user.getRegisterTime()
+                    + '}';
+        }
+        if (value instanceof CampusResource) {
+            CampusResource resource = (CampusResource) value;
+            return "CampusResource{id='" + resource.getId() + '\''
+                    + ", name='" + resource.getName() + '\''
+                    + ", type='" + resource.getType() + '\''
+                    + ", status='" + resource.getStatus() + '\''
+                    + ", location='" + resource.getLocation() + '\''
+                    + ", description='" + resource.getDescription() + '\''
+                    + '}';
+        }
+        if (value instanceof ReserveRecord) {
+            ReserveRecord record = (ReserveRecord) value;
+            return "ReserveRecord{recordId='" + record.getRecordId() + '\''
+                    + ", resourceId='" + record.getResourceId() + '\''
+                    + ", applicantUsername='" + record.getApplicantUsername() + '\''
+                    + ", applyTime=" + record.getApplyTime()
+                    + ", reserveStartTime=" + record.getReserveStartTime()
+                    + ", reserveEndTime=" + record.getReserveEndTime()
+                    + ", status=" + record.getStatus()
+                    + ", remark='" + record.getRemark() + '\''
+                    + ", rejectReason='" + record.getRejectReason() + '\''
+                    + ", auditTime=" + (record.getAuditTime() == null ? "未记录" : record.getAuditTime())
+                    + '}';
+        }
+        return String.valueOf(value);
     }
 }

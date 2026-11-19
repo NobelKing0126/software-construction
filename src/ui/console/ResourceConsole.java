@@ -1,10 +1,10 @@
 package ui.console;
 
-import java.io.IOException;
-import java.util.Scanner;
-
 import entity.CampusResource;
+import entity.ResourceStatus;
 import entity.User;
+import entity.UserRole;
+import exception.PermissionDeniedException;
 import service.ResourceService;
 import utils.Result;
 
@@ -17,36 +17,32 @@ final class ResourceConsole {
     }
 
     // 返回是否识别该选项；未识别时不读取输入或调用 Service。
-    boolean handleChoice(Scanner scanner, User user, String choice) throws IOException {
+    boolean handleChoice(ConsoleInput input, User user, String choice) {
         Result<?> result;
         switch (choice) {
             case "1":
-                result = "admin".equals(user.getRole())
-                        ? readAndAddResource(scanner, user)
+                result = user.getRole() == UserRole.ADMIN
+                        ? readAndAddResource(input, user)
                         : resourceService.queryAvailableResources(user);
                 break;
             case "2":
-                result = "admin".equals(user.getRole())
-                        ? resourceService.queryAllResources(user)
-                        : resourceService.addResource(user, null, null, null, null);
+                requireAdmin(user);
+                result = resourceService.queryAllResources(user);
                 break;
             case "3":
-                result = "admin".equals(user.getRole())
-                        ? readAndModifyResource(scanner, user)
-                        : resourceService.modifyResource(user, null, null, null, null, null);
+                requireAdmin(user);
+                result = readAndModifyResource(input, user);
                 break;
             case "4":
-                result = "admin".equals(user.getRole())
-                        ? readAndDeleteResource(scanner, user)
-                        : resourceService.deleteResource(user, null);
+                requireAdmin(user);
+                result = readAndDeleteResource(input, user);
                 break;
             case "5":
-                System.out.print("请输入资源名称关键词：");
-                result = resourceService.queryResourcesByName(user, scanner.nextLine().trim());
+                result = resourceService.queryResourcesByName(user,
+                        input.readText("请输入资源名称关键词："));
                 break;
             case "6":
-                System.out.print("请输入资源 ID：");
-                result = resourceService.queryResourceById(user, scanner.nextLine().trim());
+                result = resourceService.queryResourceById(user, input.readText("请输入资源 ID："));
                 break;
             default:
                 return false;
@@ -55,37 +51,31 @@ final class ResourceConsole {
         return true;
     }
 
-    private Result<CampusResource> readAndAddResource(Scanner scanner, User user)
-            throws IOException {
-        System.out.print("请输入资源名称：");
-        String name = scanner.nextLine().trim();
-        System.out.print("请输入资源类型：");
-        String type = scanner.nextLine().trim();
-        System.out.print("请输入资源位置：");
-        String location = scanner.nextLine().trim();
-        System.out.print("请输入资源描述：");
-        String description = scanner.nextLine().trim();
+    private Result<CampusResource> readAndAddResource(ConsoleInput input, User user) {
+        String name = input.readText("请输入资源名称：");
+        String type = input.readText("请输入资源类型：");
+        String location = input.readText("请输入资源位置：");
+        String description = input.readText("请输入资源描述：");
         return resourceService.addResource(user, name, type, location, description);
     }
 
-    private Result<CampusResource> readAndModifyResource(Scanner scanner, User user)
-            throws IOException {
-        System.out.print("请输入要修改的资源 ID：");
-        String id = scanner.nextLine().trim();
+    private Result<CampusResource> readAndModifyResource(ConsoleInput input, User user) {
+        String id = input.readText("请输入要修改的资源 ID：");
         resourceService.requireResourceForModification(user, id);
-        System.out.print("请输入新的资源名称：");
-        String name = scanner.nextLine().trim();
-        System.out.print("请输入新的资源类型：");
-        String type = scanner.nextLine().trim();
-        System.out.print("请输入新的资源位置：");
-        String location = scanner.nextLine().trim();
-        System.out.print("请输入新的资源状态：");
-        String status = scanner.nextLine().trim();
+        String name = input.readText("请输入新的资源名称：");
+        String type = input.readText("请输入新的资源类型：");
+        String location = input.readText("请输入新的资源位置：");
+        ResourceStatus status = input.readResourceStatus("请输入新的资源状态：");
         return resourceService.modifyResource(user, id, name, type, location, status);
     }
 
-    private Result<Void> readAndDeleteResource(Scanner scanner, User user) throws IOException {
-        System.out.print("请输入要删除的资源 ID：");
-        return resourceService.deleteResource(user, scanner.nextLine().trim());
+    private Result<Void> readAndDeleteResource(ConsoleInput input, User user) {
+        return resourceService.deleteResource(user, input.readText("请输入要删除的资源 ID："));
+    }
+
+    private void requireAdmin(User user) {
+        if (user.getRole() != UserRole.ADMIN) {
+            throw new PermissionDeniedException("权限不足，仅管理员可以管理校园资源。");
+        }
     }
 }

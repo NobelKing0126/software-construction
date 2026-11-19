@@ -6,13 +6,13 @@ import java.time.LocalDateTime;
 public class User {
     private String username;
     private String password;
-    private String role;
+    private UserRole role;
     private LocalDateTime registerTime;
 
     public User() {
     }
 
-    public User(String username, String password, String role, LocalDateTime registerTime) {
+    public User(String username, String password, UserRole role, LocalDateTime registerTime) {
         this.username = username;
         this.password = password;
         this.role = role;
@@ -39,11 +39,11 @@ public class User {
         return candidate != null && candidate.equals(password);
     }
 
-    public String getRole() {
+    public UserRole getRole() {
         return role;
     }
 
-    public void setRole(String role) {
+    public void setRole(UserRole role) {
         this.role = role;
     }
 

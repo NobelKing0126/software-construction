@@ -1,10 +1,11 @@
 package ui.console;
 
-import java.io.IOException;
 import java.util.Scanner;
 
 import entity.User;
+import entity.UserRole;
 import exception.BusinessException;
+import exception.DataAccessException;
 import service.UserService;
 import utils.Result;
 
@@ -21,72 +22,70 @@ final class ConsoleSession {
     }
 
     void run() {
-        Scanner scanner = new Scanner(System.in);
-        while (true) {
-            ConsoleOutput.showMainMenu();
-            String choice = scanner.nextLine();
-            try {
-                if ("1".equals(choice)) {
-                    login(scanner);
-                } else if ("2".equals(choice)) {
-                    register(scanner);
-                } else if ("0".equals(choice)) {
-                    System.out.println("已退出系统。");
-                    break;
-                } else {
-                    System.out.println("无效选项，请重新选择。");
+        try (Scanner scanner = new Scanner(System.in)) {
+            ConsoleInput input = new ConsoleInput(scanner);
+            while (true) {
+                try {
+                    ConsoleOutput.showMainMenu();
+                    String choice = input.readText("");
+                    if ("1".equals(choice)) {
+                        login(input);
+                    } else if ("2".equals(choice)) {
+                        register(input);
+                    } else if ("0".equals(choice)) {
+                        System.out.println("已退出系统。");
+                        return;
+                    } else {
+                        System.out.println("无效选项，请重新选择。");
+                    }
+                } catch (ConsoleInput.EndOfInputException e) {
+                    System.out.println("输入已结束，已退出系统。");
+                    return;
+                } catch (DataAccessException | BusinessException e) {
+                    ConsoleOutput.showFailure(e.getMessage());
+                } catch (RuntimeException e) {
+                    ConsoleOutput.showUnexpectedFailure(e);
                 }
-            } catch (BusinessException e) {
-                ConsoleOutput.showResult(Result.fail(e.getMessage()));
-            } catch (IOException e) {
-                ConsoleOutput.showResult(Result.fail("用户数据保存失败，请检查 user.txt。"));
-            } catch (Exception e) {
-                ConsoleOutput.showResult(Result.fail("系统操作失败，请稍后重试。"));
             }
         }
-        scanner.close();
     }
 
-    private void login(Scanner scanner) {
-        System.out.print("请输入账号：");
-        String username = scanner.nextLine().trim();
-        System.out.print("请输入密码：");
-        String password = scanner.nextLine();
+    private void login(ConsoleInput input) {
+        String username = input.readText("请输入账号：");
+        String password = input.readPassword("请输入密码：");
         Result<User> result = userService.login(username, password);
         System.out.println(result.getMsg());
         if (result.isSuccess()) {
-            runResourceMenu(scanner, result.getData());
+            runResourceMenu(input, result.getData());
         }
     }
 
-    private void register(Scanner scanner) throws IOException {
-        System.out.print("请输入注册账号：");
-        String username = scanner.nextLine().trim();
-        System.out.print("请输入注册密码：");
-        String password = scanner.nextLine();
+    private void register(ConsoleInput input) {
+        String username = input.readText("请输入注册账号：");
+        String password = input.readPassword("请输入注册密码：");
         ConsoleOutput.showResult(userService.register(username, password));
     }
 
-    private void runResourceMenu(Scanner scanner, User user) {
+    private void runResourceMenu(ConsoleInput input, User user) {
         userService.requireResourceAccess(user);
         while (true) {
-            ConsoleOutput.showResourceMenu("admin".equals(user.getRole()));
-            String choice = scanner.nextLine();
             try {
+                ConsoleOutput.showResourceMenu(user.getRole() == UserRole.ADMIN);
+                String choice = input.readText("");
                 if ("0".equals(choice)) {
                     System.out.println("已退出登录。");
                     return;
                 }
-                if (!resources.handleChoice(scanner, user, choice)
-                        && !reserves.handleChoice(scanner, user, choice)) {
+                if (!resources.handleChoice(input, user, choice)
+                        && !reserves.handleChoice(input, user, choice)) {
                     System.out.println("无效选项，请重新选择。");
                 }
-            } catch (BusinessException e) {
-                ConsoleOutput.showResult(Result.fail(e.getMessage()));
-            } catch (IOException e) {
-                ConsoleOutput.showResult(Result.fail("资源数据保存失败，请检查 resource.txt。"));
-            } catch (Exception e) {
-                ConsoleOutput.showResult(Result.fail("系统操作失败，请稍后重试。"));
+            } catch (ConsoleInput.EndOfInputException e) {
+                throw e;
+            } catch (DataAccessException | BusinessException e) {
+                ConsoleOutput.showFailure(e.getMessage());
+            } catch (RuntimeException e) {
+                ConsoleOutput.showUnexpectedFailure(e);
             }
         }
     }

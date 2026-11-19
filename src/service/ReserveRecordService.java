@@ -4,6 +4,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import entity.ReserveRecord;
+import entity.AuditDecision;
+import entity.ReserveQueryField;
 import entity.User;
 import utils.Result;
 
@@ -12,8 +14,6 @@ public interface ReserveRecordService {
     void requireStudentAccess(User user);
 
     void requireAdminReserveAccess(User user);
-
-    LocalDateTime parseReserveTime(String value);
 
     Result<ReserveRecord> submitReserve(User user, String resourceId,
             LocalDateTime start, LocalDateTime end, String remark);
@@ -26,8 +26,8 @@ public interface ReserveRecordService {
 
     Result<List<ReserveRecord>> queryPendingReserves(User user);
 
-    Result<ReserveRecord> auditReserve(User user, String recordId, String decision,
+    Result<ReserveRecord> auditReserve(User user, String recordId, AuditDecision decision,
             String rejectReason);
 
-    Result<List<ReserveRecord>> queryReserves(User user, String field, String value);
+    Result<List<ReserveRecord>> queryReserves(User user, ReserveQueryField field, String value);
 }

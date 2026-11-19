@@ -1,6 +1,5 @@
 package service.impl;
 
-import java.io.IOException;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -10,9 +9,11 @@ import dao.DaoFactory;
 import dao.ReserveRecordDao;
 import dao.ResourceDao;
 import entity.CampusResource;
-import entity.ReserveStatus;
+import entity.ResourceStatus;
 import entity.User;
+import entity.UserRole;
 import exception.BusinessException;
+import exception.DataAccessException;
 import exception.InvalidResourceStatusException;
 import exception.ParameterEmptyException;
 import exception.ResourceNotFoundException;
@@ -37,17 +38,22 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
 
     @Override
     public Result<CampusResource> addResource(User user, String name, String type,
-            String location, String description) throws IOException {
+            String location, String description) {
         ensureAdmin(user);
         if (name == null || name.isEmpty()) {
             throw new ParameterEmptyException("资源名称不能为空。");
         }
 
         String id = generateResourceId();
-        CampusResource resource = new CampusResource(id, name, type, "AVAILABLE", location,
+        CampusResource resource = new CampusResource(id, name, type, ResourceStatus.AVAILABLE, location,
                 description);
         resources.add(resource);
-        resources.save();
+        try {
+            resources.save();
+        } catch (DataAccessException e) {
+            resources.remove(resource);
+            throw e;
+        }
         return Result.success("资源新增成功，资源 ID：" + id, resource);
     }
 
@@ -60,87 +66,85 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
 
     @Override
     public Result<List<CampusResource>> queryAvailableResources(User user) {
-        requireRole(user, "只有学生可以查询可预约资源。", "student");
+        requireRole(user, "只有学生可以查询可预约资源。", UserRole.STUDENT);
         return collectResourceQuery(resources.findAll().stream()
-                .filter(resource -> "AVAILABLE".equals(resource.getStatus())),
+                .filter(resource -> resource.getStatus() == ResourceStatus.AVAILABLE),
                 "查询可预约资源成功。", "当前没有可预约资源。");
     }
 
     @Override
     public Result<List<CampusResource>> queryResourcesByName(User user, String keyword) {
-        boolean admin = "admin".equals(user.getRole());
-        requireRole(user, "当前账号角色无资源操作权限。", "admin", "student");
+        requireRole(user, "当前账号角色无资源操作权限。", UserRole.ADMIN, UserRole.STUDENT);
+        boolean admin = user.getRole() == UserRole.ADMIN;
         if (keyword == null || keyword.isEmpty()) {
             throw new ParameterEmptyException("资源名称关键词不能为空。");
         }
         return collectResourceQuery(resources.findAll().stream()
-                .filter(resource -> admin || "AVAILABLE".equals(resource.getStatus()))
+                .filter(resource -> admin || resource.getStatus() == ResourceStatus.AVAILABLE)
                 .filter(resource -> resource.getName().contains(keyword)),
                 "按名称查询资源成功。", "未找到匹配的资源。");
     }
 
     @Override
     public Result<CampusResource> queryResourceById(User user, String id) {
-        requireRole(user, "当前账号角色无资源操作权限。", "admin", "student");
-        Result<CampusResource> found = findResourceById(id);
-        if ("student".equals(user.getRole()) && found.isSuccess()
-                && !"AVAILABLE".equals(found.getData().getStatus())) {
+        requireRole(user, "当前账号角色无资源操作权限。", UserRole.ADMIN, UserRole.STUDENT);
+        CampusResource resource = resources.findById(id);
+        if (resource == null || user.getRole() == UserRole.STUDENT
+                && resource.getStatus() != ResourceStatus.AVAILABLE) {
             return Result.fail("未找到该 ID 对应的资源。");
         }
-        return found;
+        return Result.success("查询资源成功。", resource);
     }
 
     @Override
     public void requireResourceForModification(User user, String id) {
         ensureAdmin(user);
-        if (!findResourceById(id).isSuccess()) {
-            throw new ResourceNotFoundException("资源不存在，无法修改。");
-        }
+        requireResource(id, "资源不存在，无法修改。");
     }
 
     @Override
     public Result<CampusResource> modifyResource(User user, String id, String name,
-            String type, String location, String status) throws IOException {
+            String type, String location, ResourceStatus status) {
         ensureAdmin(user);
-        Result<CampusResource> found = findResourceById(id);
-        if (!found.isSuccess()) {
-            throw new ResourceNotFoundException("资源不存在，无法修改。");
-        }
+        CampusResource resource = requireResource(id, "资源不存在，无法修改。");
         if (name == null || name.isEmpty()) {
             throw new ParameterEmptyException("资源名称不能为空。");
         }
-        if (!isResourceStatusValid(status)) {
-            throw new InvalidResourceStatusException(
-                    "资源状态不合法，只能是 AVAILABLE、OCCUPIED 或 DISABLED。");
+        if (status == null) {
+            throw new InvalidResourceStatusException("资源状态不能为空。");
         }
-        if (!"OCCUPIED".equals(status) && records.findAll().stream()
-                .anyMatch(record -> id.equals(record.getResourceId())
-                        && record.getStatus() == ReserveStatus.PASS)) {
+        if (status != ResourceStatus.OCCUPIED && records.existsPassedByResourceId(id)) {
             throw new BusinessException("资源存在已通过预约，状态必须保持 OCCUPIED。");
         }
 
-        CampusResource resource = found.getData();
+        String oldName = resource.getName();
+        String oldType = resource.getType();
+        String oldLocation = resource.getLocation();
+        ResourceStatus oldStatus = resource.getStatus();
         resource.setName(name);
         resource.setType(type);
         resource.setLocation(location);
         resource.setStatus(status);
-        resources.save();
+        try {
+            resources.save();
+        } catch (DataAccessException e) {
+            resource.setName(oldName);
+            resource.setType(oldType);
+            resource.setLocation(oldLocation);
+            resource.setStatus(oldStatus);
+            throw e;
+        }
         return Result.success("资源修改成功。", resource);
     }
 
     @Override
-    public Result<Void> deleteResource(User user, String id) throws IOException {
+    public Result<Void> deleteResource(User user, String id) {
         ensureAdmin(user);
-        Result<CampusResource> found = findResourceById(id);
-        if (!found.isSuccess()) {
-            throw new ResourceNotFoundException("资源不存在，无法删除。");
-        }
-        if (records.findAll().stream().anyMatch(record -> id.equals(record.getResourceId())
-                && record.getStatus() == ReserveStatus.PASS)) {
+        CampusResource resource = requireResource(id, "资源不存在，无法删除。");
+        if (records.existsPassedByResourceId(id)) {
             throw new BusinessException("存在已通过预约，不能删除资源。");
         }
-        resources.remove(found.getData());
-        resources.save();
+        resources.removeAndSave(resource);
         return Result.success("资源删除成功。");
     }
 
@@ -150,12 +154,12 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
                 successMsg, emptyMsg);
     }
 
-    private Result<CampusResource> findResourceById(String id) {
+    private CampusResource requireResource(String id, String message) {
         CampusResource found = resources.findById(id);
-        if (found != null) {
-            return Result.success("查询资源成功。", found);
+        if (found == null) {
+            throw new ResourceNotFoundException(message);
         }
-        return Result.fail("未找到该 ID 对应的资源。");
+        return found;
     }
 
     private String generateResourceId() {
@@ -166,13 +170,7 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
         return id;
     }
 
-    private boolean isResourceStatusValid(String status) {
-        return "AVAILABLE".equals(status)
-                || "OCCUPIED".equals(status)
-                || "DISABLED".equals(status);
-    }
-
     private void ensureAdmin(User user) {
-        requireRole(user, "权限不足，仅管理员可以管理校园资源。", "admin");
+        requireRole(user, "权限不足，仅管理员可以管理校园资源。", UserRole.ADMIN);
     }
 }

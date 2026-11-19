@@ -1,7 +1,5 @@
 package service;
 
-import java.io.IOException;
-
 import entity.User;
 import utils.Result;
 
@@ -9,7 +7,7 @@ import utils.Result;
 public interface UserService {
     Result<User> login(String username, String password);
 
-    Result<User> register(String username, String password) throws IOException;
+    Result<User> register(String username, String password);
 
     void requireResourceAccess(User user);
 }

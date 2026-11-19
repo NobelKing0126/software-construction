@@ -1,11 +1,12 @@
 package service.impl;
 
-import java.io.IOException;
 import java.time.LocalDateTime;
 
 import dao.DaoFactory;
 import dao.UserDao;
 import entity.User;
+import entity.UserRole;
+import exception.DataAccessException;
 import exception.ParameterEmptyException;
 import exception.PasswordErrorException;
 import exception.UserAlreadyExistsException;
@@ -15,6 +16,7 @@ import utils.Result;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public class UserServiceImpl extends AbstractService implements UserService {
+    private static final int MIN_PASSWORD_LENGTH = 6;
     private static final UserServiceImpl INSTANCE = new UserServiceImpl();
 
     private final UserDao users;
@@ -46,26 +48,31 @@ public class UserServiceImpl extends AbstractService implements UserService {
     }
 
     @Override
-    public Result<User> register(String username, String password) throws IOException {
+    public Result<User> register(String username, String password) {
         if (!isUsernameValid(username)) {
             throw new ParameterEmptyException("账号不能为空。");
         }
         if (!isPasswordValid(password)) {
-            throw new ParameterEmptyException("密码不能为空且长度不能少于6位。");
+            throw new ParameterEmptyException("密码不能为空且长度不能少于" + MIN_PASSWORD_LENGTH + "位。");
         }
         if (users.findByUsername(username) != null) {
             throw new UserAlreadyExistsException("账号已存在，注册失败。");
         }
 
-        User user = new User(username, password, "student", LocalDateTime.now());
+        User user = new User(username, password, UserRole.STUDENT, LocalDateTime.now());
         users.add(user);
-        users.save();
+        try {
+            users.save();
+        } catch (DataAccessException e) {
+            users.remove(user);
+            throw e;
+        }
         return Result.success("注册成功。", user);
     }
 
     @Override
     public void requireResourceAccess(User user) {
-        requireRole(user, "当前账号角色无资源操作权限。", "admin", "student");
+        requireRole(user, "当前账号角色无资源操作权限。", UserRole.ADMIN, UserRole.STUDENT);
     }
 
     private boolean isUsernameValid(String username) {
@@ -73,6 +80,6 @@ public class UserServiceImpl extends AbstractService implements UserService {
     }
 
     private boolean isPasswordValid(String password) {
-        return password != null && !password.isEmpty() && password.length() >= 6;
+        return password != null && password.length() >= MIN_PASSWORD_LENGTH;
     }
 }

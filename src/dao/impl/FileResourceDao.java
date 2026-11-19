@@ -2,29 +2,38 @@ package dao.impl;
 
 import dao.ResourceDao;
 import entity.CampusResource;
-import utils.FileUtil;
+import entity.ResourceStatus;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
 public class FileResourceDao extends AbstractFileDao<CampusResource> implements ResourceDao {
-    private static final FileResourceDao INSTANCE;
+    private static final String FILE_NAME = "resource.txt";
+    private static final FileResourceDao INSTANCE = new FileResourceDao();
 
-    static {
-        try {
-            INSTANCE = new FileResourceDao();
-        } catch (IOException e) {
-            throw new ExceptionInInitializerError(e);
-        }
-    }
-
-    private FileResourceDao() throws IOException {
-        super(FileUtil.loadResources());
+    private FileResourceDao() {
+        super(FILE_NAME, FileResourceDao::parseRecords, FileResourceDao::formatRecord);
     }
 
     public static FileResourceDao getInstance() {
         return INSTANCE;
+    }
+
+    private static List<CampusResource> parseRecords(List<String[]> records) {
+        List<CampusResource> resources = new ArrayList<CampusResource>();
+        for (String[] fields : records) {
+            if (fields.length != 6) {
+                throw new IllegalArgumentException("资源数据文件格式错误。");
+            }
+            resources.add(new CampusResource(fields[0], fields[1], fields[2],
+                    ResourceStatus.valueOf(fields[3]), fields[4], fields[5]));
+        }
+        return resources;
+    }
+
+    private static String[] formatRecord(CampusResource resource) {
+        return new String[] {resource.getId(), resource.getName(), resource.getType(),
+                resource.getStatus().name(), resource.getLocation(), resource.getDescription()};
     }
 
     @Override
@@ -43,7 +52,10 @@ public class FileResourceDao extends AbstractFileDao<CampusResource> implements 
     }
 
     @Override
-    public void save() throws IOException {
-        FileUtil.saveResources(items);
+    public void removeAndSave(CampusResource resource) {
+        List<CampusResource> remaining = new ArrayList<CampusResource>(items);
+        remaining.remove(resource);
+        saveItems(remaining);
+        items.remove(resource);
     }
 }

@@ -5,14 +5,15 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import entity.User;
+import entity.UserRole;
 import exception.PermissionDeniedException;
 import utils.Result;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public abstract class AbstractService {
-    protected void requireRole(User user, String message, String... allowedRoles) {
-        for (String role : allowedRoles) {
-            if (role.equals(user.getRole())) {
+    protected void requireRole(User user, String message, UserRole... allowedRoles) {
+        for (UserRole role : allowedRoles) {
+            if (user != null && role == user.getRole()) {
                 return;
             }
         }
