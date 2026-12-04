@@ -2,7 +2,7 @@ package dao.impl;
 
 import dao.ReserveRecordDao;
 import entity.ReserveRecord;
-import entity.ReserveStatus;
+import enums.ReserveStatus;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;

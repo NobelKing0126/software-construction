@@ -2,17 +2,17 @@ package service.impl;
 
 import java.time.LocalDateTime;
 
+import common.Result;
 import dao.DaoFactory;
 import dao.UserDao;
 import entity.User;
-import entity.UserRole;
-import exception.DataAccessException;
-import exception.ParameterEmptyException;
-import exception.PasswordErrorException;
-import exception.UserAlreadyExistsException;
-import exception.UserNotFoundException;
+import enums.UserRole;
+import common.DataAccessException;
+import common.ParameterEmptyException;
+import common.PasswordErrorException;
+import common.UserAlreadyExistsException;
+import common.UserNotFoundException;
 import service.UserService;
-import utils.Result;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public class UserServiceImpl extends AbstractService implements UserService {

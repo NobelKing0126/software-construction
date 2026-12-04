@@ -1,5 +1,7 @@
 package entity;
 
+import enums.ResourceStatus;
+
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public class CampusResource {
     private String id;

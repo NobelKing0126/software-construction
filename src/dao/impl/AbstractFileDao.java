@@ -1,7 +1,7 @@
 package dao.impl;
 
 import dao.BaseDao;
-import exception.DataAccessException;
+import common.DataAccessException;
 import utils.FileUtil;
 import java.io.IOException;
 import java.nio.file.Paths;

@@ -5,20 +5,20 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import common.Result;
 import dao.DaoFactory;
 import dao.ReserveRecordDao;
 import dao.ResourceDao;
 import entity.CampusResource;
-import entity.ResourceStatus;
 import entity.User;
-import entity.UserRole;
-import exception.BusinessException;
-import exception.DataAccessException;
-import exception.InvalidResourceStatusException;
-import exception.ParameterEmptyException;
-import exception.ResourceNotFoundException;
+import enums.ResourceStatus;
+import enums.UserRole;
+import common.BusinessException;
+import common.DataAccessException;
+import common.InvalidResourceStatusException;
+import common.ParameterEmptyException;
+import common.ResourceNotFoundException;
 import service.ResourceService;
-import utils.Result;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public class ResourceServiceImpl extends AbstractService implements ResourceService {

@@ -1,7 +1,7 @@
 package service;
 
+import common.Result;
 import entity.User;
-import utils.Result;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public interface UserService {

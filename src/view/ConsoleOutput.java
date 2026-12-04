@@ -1,14 +1,14 @@
-package ui.console;
+package view;
 
 import java.util.List;
 
+import common.Result;
 import entity.CampusResource;
 import entity.ReserveRecord;
 import entity.User;
-import utils.Result;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
-final class ConsoleOutput {
+public final class ConsoleOutput {
     private static final String MAIN_MENU = String.join(System.lineSeparator(),
             "校园资源预约系统",
             "1. 登录",
@@ -43,15 +43,15 @@ final class ConsoleOutput {
     private ConsoleOutput() {
     }
 
-    static void showMainMenu() {
+    public static void showMainMenu() {
         System.out.print(MAIN_MENU);
     }
 
-    static void showResourceMenu(boolean admin) {
+    public static void showResourceMenu(boolean admin) {
         System.out.print(admin ? ADMIN_RESOURCE_MENU : STUDENT_RESOURCE_MENU);
     }
 
-    static void showResult(Result<?> result) {
+    public static void showResult(Result<?> result) {
         System.out.println(result.getMsg());
         if (result.isSuccess() && result.getData() != null) {
             if (result.getData() instanceof List<?>) {
@@ -64,11 +64,11 @@ final class ConsoleOutput {
         }
     }
 
-    static void showFailure(String message) {
+    public static void showFailure(String message) {
         showResult(Result.fail(message));
     }
 
-    static void showUnexpectedFailure(Throwable error) {
+    public static void showUnexpectedFailure(Throwable error) {
         showFailure("系统操作失败，请稍后重试。");
         // 诊断仅输出异常类型和调用位置，避免异常消息包含输入数据。
         for (Throwable cause = error; cause != null; cause = cause.getCause()) {

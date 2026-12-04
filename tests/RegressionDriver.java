@@ -1,10 +1,9 @@
 import dao.DaoFactory;
 import entity.CampusResource;
 import entity.ReserveRecord;
-import entity.ReserveStatus;
 import entity.User;
+import enums.ReserveStatus;
 import service.ServiceFactory;
-import utils.Result;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -18,6 +17,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+
+import common.Result;
 
 /** Standalone Java 8 regression scenarios; the runner supplies an isolated cwd. */
 public final class RegressionDriver {
@@ -468,7 +469,7 @@ public final class RegressionDriver {
 
     private static void expectBusiness(Action action) throws Exception {
         try { action.run(); }
-        catch (exception.BusinessException expected) { return; }
+        catch (common.BusinessException expected) { return; }
         throw new AssertionError("Expected a business validation failure");
     }
 

@@ -2,10 +2,10 @@ package service;
 
 import java.util.List;
 
+import common.Result;
 import entity.CampusResource;
-import entity.ResourceStatus;
 import entity.User;
-import utils.Result;
+import enums.ResourceStatus;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public interface ResourceService {

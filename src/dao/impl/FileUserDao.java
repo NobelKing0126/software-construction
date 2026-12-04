@@ -2,7 +2,7 @@ package dao.impl;
 
 import dao.UserDao;
 import entity.User;
-import entity.UserRole;
+import enums.UserRole;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;

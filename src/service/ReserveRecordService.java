@@ -3,11 +3,11 @@ package service;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import common.Result;
 import entity.ReserveRecord;
-import entity.AuditDecision;
-import entity.ReserveQueryField;
 import entity.User;
-import utils.Result;
+import enums.AuditDecision;
+import enums.ReserveQueryField;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public interface ReserveRecordService {

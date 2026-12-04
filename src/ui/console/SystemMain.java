@@ -1,18 +1,16 @@
 package ui.console;
 
+import common.DataAccessException;
 import dao.DaoFactory;
-import exception.DataAccessException;
-import service.ServiceFactory;
-import service.UserService;
+import view.ConsoleOutput;
+import view.MainView;
 
-// Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public class SystemMain {
     public static void main(String[] args) {
         if (!initializeData()) {
             return;
         }
-        ConsoleSession session = createSession();
-        session.run();
+        new MainView().start();
     }
 
     private static boolean initializeData() {
@@ -37,12 +35,5 @@ public class SystemMain {
             ConsoleOutput.showUnexpectedFailure(e);
         }
         return false;
-    }
-
-    private static ConsoleSession createSession() {
-        UserService userService = ServiceFactory.getUserService();
-        ResourceConsole resourceConsole = new ResourceConsole(ServiceFactory.getResourceService());
-        ReserveConsole reserveConsole = new ReserveConsole(ServiceFactory.getReserveRecordService());
-        return new ConsoleSession(userService, resourceConsole, reserveConsole);
     }
 }

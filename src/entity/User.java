@@ -2,6 +2,8 @@ package entity;
 
 import java.time.LocalDateTime;
 
+import enums.UserRole;
+
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public class User {
     private String username;

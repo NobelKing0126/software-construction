@@ -2,7 +2,7 @@ package dao.impl;
 
 import dao.ResourceDao;
 import entity.CampusResource;
-import entity.ResourceStatus;
+import enums.ResourceStatus;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,7 +32,7 @@ public class FileResourceDao extends AbstractFileDao<CampusResource> implements 
     }
 
     private static String[] formatRecord(CampusResource resource) {
-        return new String[] {resource.getId(), resource.getName(), resource.getType(),
+        return new String[]{resource.getId(), resource.getName(), resource.getType(),
                 resource.getStatus().name(), resource.getLocation(), resource.getDescription()};
     }
 

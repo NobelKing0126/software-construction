@@ -4,10 +4,10 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import common.Result;
 import entity.User;
-import entity.UserRole;
-import exception.PermissionDeniedException;
-import utils.Result;
+import enums.UserRole;
+import common.PermissionDeniedException;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public abstract class AbstractService {

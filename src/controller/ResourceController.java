@@ -1,0 +1,58 @@
+package controller;
+
+import java.util.List;
+
+import common.PermissionDeniedException;
+import common.Result;
+import entity.CampusResource;
+import entity.User;
+import enums.ResourceStatus;
+import enums.UserRole;
+import service.ResourceService;
+import service.ServiceFactory;
+
+public final class ResourceController extends ControllerSupport {
+    private final ResourceService resourceService = ServiceFactory.getResourceService();
+
+    public Result<Void> requireAdminAccess(User user) {
+        return check(() -> {
+            if (user == null || user.getRole() != UserRole.ADMIN) {
+                throw new PermissionDeniedException("权限不足，仅管理员可以管理校园资源。");
+            }
+        });
+    }
+
+    public Result<CampusResource> addResource(User user, String name, String type,
+                                              String location, String description) {
+        return execute(() -> resourceService.addResource(user, name, type, location, description));
+    }
+
+    public Result<List<CampusResource>> queryAllResources(User user) {
+        return execute(() -> resourceService.queryAllResources(user));
+    }
+
+    public Result<List<CampusResource>> queryAvailableResources(User user) {
+        return execute(() -> resourceService.queryAvailableResources(user));
+    }
+
+    public Result<List<CampusResource>> queryResourcesByName(User user, String keyword) {
+        return execute(() -> resourceService.queryResourcesByName(user, keyword));
+    }
+
+    public Result<CampusResource> queryResourceById(User user, String id) {
+        return execute(() -> resourceService.queryResourceById(user, id));
+    }
+
+    public Result<Void> requireResourceForModification(User user, String id) {
+        return check(() -> resourceService.requireResourceForModification(user, id));
+    }
+
+    public Result<CampusResource> modifyResource(User user, String id, String name,
+                                                 String type, String location, ResourceStatus status) {
+        return execute(() -> resourceService.modifyResource(user, id, name, type, location, status));
+    }
+
+    public Result<Void> deleteResource(User user, String id) {
+        return execute(() -> resourceService.deleteResource(user, id));
+    }
+}

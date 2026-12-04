@@ -1,4 +1,4 @@
-package ui.console;
+package view;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -6,28 +6,28 @@ import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.Scanner;
 
-import entity.AuditDecision;
-import entity.ReserveQueryField;
-import entity.ResourceStatus;
-import exception.BusinessException;
-import exception.InvalidResourceStatusException;
+import enums.AuditDecision;
+import enums.ReserveQueryField;
+import enums.ResourceStatus;
+import common.BusinessException;
+import common.InvalidResourceStatusException;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
-final class ConsoleInput {
+public final class ConsoleInput {
     private static final DateTimeFormatter RESERVE_TIME_FORMAT =
             DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm").withResolverStyle(ResolverStyle.STRICT);
 
     private final Scanner scanner;
 
-    ConsoleInput(Scanner scanner) {
+    public ConsoleInput(Scanner scanner) {
         this.scanner = scanner;
     }
 
-    String readText(String prompt) {
+    public String readText(String prompt) {
         return readRaw(prompt).trim();
     }
 
-    String readPassword(String prompt) {
+    public String readPassword(String prompt) {
         return readRaw(prompt);
     }
 

@@ -6,26 +6,26 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import common.Result;
 import dao.DaoFactory;
 import dao.ReserveRecordDao;
 import dao.ResourceDao;
 import entity.CampusResource;
-import entity.AuditDecision;
 import entity.ReserveRecord;
-import entity.ReserveQueryField;
-import entity.ReserveStatus;
-import entity.ResourceStatus;
 import entity.User;
-import entity.UserRole;
-import exception.BusinessException;
-import exception.DataAccessException;
-import exception.InvalidReserveStatusException;
-import exception.ParameterEmptyException;
-import exception.PermissionDeniedException;
-import exception.ResourceNotFoundException;
-import exception.ResourceOccupiedException;
+import enums.AuditDecision;
+import enums.ReserveQueryField;
+import enums.ReserveStatus;
+import enums.ResourceStatus;
+import enums.UserRole;
+import common.BusinessException;
+import common.DataAccessException;
+import common.InvalidReserveStatusException;
+import common.ParameterEmptyException;
+import common.PermissionDeniedException;
+import common.ResourceNotFoundException;
+import common.ResourceOccupiedException;
 import service.ReserveRecordService;
-import utils.Result;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public class ReserveRecordServiceImpl extends AbstractService implements ReserveRecordService {
