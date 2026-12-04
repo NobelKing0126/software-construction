@@ -7,10 +7,23 @@ import view.MainView;
 
 public class SystemMain {
     public static void main(String[] args) {
+        startApplication();
+    }
+
+    private static void startApplication() {
         if (!initializeData()) {
             return;
         }
+        initializeOperationLogs();
         new MainView().start();
+    }
+
+    private static void initializeOperationLogs() {
+        try {
+            DaoFactory.getOperationLogDao().findAll();
+        } catch (DataAccessException e) {
+            ConsoleOutput.showFailure("操作日志加载失败，日志功能暂不可用，请管理员检查 operation_log.txt。");
+        }
     }
 
     private static boolean initializeData() {

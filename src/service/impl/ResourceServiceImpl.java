@@ -6,6 +6,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import common.Result;
+import common.annotation.OperationLog;
 import dao.DaoFactory;
 import dao.ReserveRecordDao;
 import dao.ResourceDao;
@@ -37,6 +38,7 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
     }
 
     @Override
+    @OperationLog("新增校园资源")
     public Result<CampusResource> addResource(User user, String name, String type,
             String location, String description) {
         ensureAdmin(user);
@@ -103,6 +105,7 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
     }
 
     @Override
+    @OperationLog("修改校园资源")
     public Result<CampusResource> modifyResource(User user, String id, String name,
             String type, String location, ResourceStatus status) {
         ensureAdmin(user);
@@ -138,6 +141,7 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
     }
 
     @Override
+    @OperationLog("删除校园资源")
     public Result<Void> deleteResource(User user, String id) {
         ensureAdmin(user);
         CampusResource resource = requireResource(id, "资源不存在，无法删除。");

@@ -5,11 +5,19 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import common.Result;
+import common.annotation.OperationLog;
 import dao.DaoFactory;
 import dao.ReserveRecordDao;
 import dao.ResourceDao;
+import entity.ResourceStatDTO;
+import entity.UserReserveStatDTO;
 import entity.CampusResource;
 import entity.ReserveRecord;
 import entity.User;
@@ -54,6 +62,7 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     }
 
     @Override
+    @OperationLog("提交预约申请")
     public Result<ReserveRecord> submitReserve(User user, String resourceId,
             LocalDateTime start, LocalDateTime end, String remark) {
         ensureStudent(user);
@@ -75,6 +84,7 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     }
 
     @Override
+    @OperationLog("取消预约")
     public Result<ReserveRecord> cancelReserve(User user, String recordId) {
         ensureStudent(user);
         ReserveRecord record = Optional.ofNullable(records.findById(recordId))
@@ -105,6 +115,7 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     }
 
     @Override
+    @OperationLog("审核预约")
     public Result<ReserveRecord> auditReserve(User user, String recordId, AuditDecision decision,
             String rejectReason) {
         ensureAdmin(user);
@@ -159,6 +170,92 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
         }
         return collectQuery(matched, "预约查询成功。", "未找到匹配的预约记录。");
     }
+
+    @Override
+    public Result<List<ResourceStatDTO>> queryResourceStats(User user) {
+        requireAdminReserveAccess(user);
+        List<ResourceStatDTO> statistics = buildResourceStats().stream()
+                .sorted(Comparator.comparing(ResourceStatDTO::getResourceId))
+                .collect(Collectors.toList());
+        return Result.success(statistics.isEmpty() ? "当前没有预约记录。" : "资源使用统计成功。", statistics);
+    }
+
+    @Override
+    public Result<List<ResourceStatDTO>> queryHotResources(User user, int topN) {
+        requireAdminReserveAccess(user);
+        if (topN <= 0) {
+            throw new BusinessException("TopN 必须为正整数。");
+        }
+        List<ResourceStatDTO> statistics = buildResourceStats().stream()
+                .sorted(Comparator.comparingLong(ResourceStatDTO::getPassCount).reversed()
+                        .thenComparing(ResourceStatDTO::getResourceId))
+                .limit(topN)
+                .collect(Collectors.toList());
+        return Result.success(statistics.isEmpty() ? "当前没有预约记录。" : "热门资源排行查询成功。", statistics);
+    }
+
+    @Override
+    public Result<List<UserReserveStatDTO>> queryUserStats(User user) {
+        requireAdminReserveAccess(user);
+        Map<String, List<ReserveRecord>> grouped = records.findAll().stream()
+                .collect(Collectors.groupingBy(ReserveRecord::getApplicantUsername));
+        List<UserReserveStatDTO> statistics = grouped.entrySet().stream()
+                .map(entry -> {
+                    Map<ReserveStatus, Long> counts = countByStatus(entry.getValue());
+                    UserReserveStatDTO dto = new UserReserveStatDTO();
+                    dto.setApplicantUsername(entry.getKey());
+                    dto.setTotalApplyCount(entry.getValue().size());
+                    dto.setPassCount(counts.getOrDefault(ReserveStatus.PASS, 0L));
+                    dto.setRejectCount(counts.getOrDefault(ReserveStatus.REJECT, 0L));
+                    return dto;
+                })
+                .sorted(Comparator.comparing(UserReserveStatDTO::getApplicantUsername))
+                .collect(Collectors.toList());
+        return Result.success(statistics.isEmpty() ? "当前没有预约记录。" : "用户预约统计成功。", statistics);
+    }
+
+    @Override
+    public Result<Map<ReserveStatus, Long>> queryStatusSummary(User user) {
+        requireAdminReserveAccess(user);
+        Map<ReserveStatus, Long> counts = countByStatus(records.findAll());
+        Map<ReserveStatus, Long> summary = Arrays.stream(ReserveStatus.values())
+                .collect(Collectors.toMap(status -> status,
+                        status -> counts.getOrDefault(status, 0L),
+                        (left, right) -> left, LinkedHashMap::new));
+        return Result.success("预约状态汇总成功。", summary);
+    }
+
+    private List<ResourceStatDTO> buildResourceStats() {
+        Map<String, List<ReserveRecord>> grouped = records.findAll().stream()
+                .collect(Collectors.groupingBy(ReserveRecord::getResourceId));
+        List<CampusResource> allResources = resources.findAll();
+        return grouped.entrySet().stream()
+                .map(entry -> {
+                    Map<ReserveStatus, Long> counts = countByStatus(entry.getValue());
+                    long total = entry.getValue().size();
+                    long passed = counts.getOrDefault(ReserveStatus.PASS, 0L);
+                    ResourceStatDTO dto = new ResourceStatDTO();
+                    dto.setResourceId(entry.getKey());
+                    dto.setResourceName(allResources.stream()
+                            .filter(resource -> entry.getKey().equals(resource.getId()))
+                            .findFirst()
+                            .map(CampusResource::getName)
+                            .orElse("资源已删除"));
+                    dto.setTotalApplyCount(total);
+                    dto.setPassCount(passed);
+                    dto.setRejectCount(counts.getOrDefault(ReserveStatus.REJECT, 0L));
+                    dto.setCancelCount(counts.getOrDefault(ReserveStatus.CANCEL, 0L));
+                    dto.setPassRate(total == 0 ? 0.0 : (double) passed / total);
+                    return dto;
+                })
+                .collect(Collectors.toList());
+    }
+
+    private Map<ReserveStatus, Long> countByStatus(List<ReserveRecord> source) {
+        return source.stream()
+                .collect(Collectors.groupingBy(ReserveRecord::getStatus, Collectors.counting()));
+    }
+
 
     private void validateSubmission(String resourceId, LocalDateTime start, LocalDateTime end) {
         CampusResource resource = resources.findById(resourceId);

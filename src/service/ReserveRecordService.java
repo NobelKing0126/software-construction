@@ -2,12 +2,16 @@ package service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import common.Result;
+import entity.ResourceStatDTO;
+import entity.UserReserveStatDTO;
 import entity.ReserveRecord;
 import entity.User;
 import enums.AuditDecision;
 import enums.ReserveQueryField;
+import enums.ReserveStatus;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public interface ReserveRecordService {
@@ -30,4 +34,12 @@ public interface ReserveRecordService {
             String rejectReason);
 
     Result<List<ReserveRecord>> queryReserves(User user, ReserveQueryField field, String value);
+
+    Result<List<ResourceStatDTO>> queryResourceStats(User user);
+
+    Result<List<ResourceStatDTO>> queryHotResources(User user, int TopN);
+
+    Result<List<UserReserveStatDTO>> queryUserStats(User user);
+
+    Result<Map<ReserveStatus, Long>> queryStatusSummary(User user);
 }

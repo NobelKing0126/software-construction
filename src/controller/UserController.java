@@ -17,15 +17,18 @@ public final class UserController extends ControllerSupport {
             if (password == null || password.isEmpty()) {
                 throw new ParameterEmptyException("密码不能为空。");
             }
-            return userService.login(username, password);
+            return invokeResult(userService, UserService.class, "login",
+                    new Class<?>[] {String.class, String.class}, null, username, password);
         });
     }
 
     public Result<User> register(String username, String password) {
-        return execute(() -> userService.register(username, password));
+        return execute(() -> invokeResult(userService, UserService.class, "register",
+                new Class<?>[] {String.class, String.class}, null, username, password));
     }
 
     public Result<Void> requireResourceAccess(User user) {
-        return check(() -> userService.requireResourceAccess(user));
+        return check(() -> invokeVoid(userService, UserService.class, "requireResourceAccess",
+                new Class<?>[] {User.class}, user, user));
     }
 }

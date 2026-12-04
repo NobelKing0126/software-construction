@@ -1,5 +1,6 @@
 package dao;
 
+import dao.impl.FileOperationLogDao;
 import dao.impl.FileReserveRecordDao;
 import dao.impl.FileResourceDao;
 import dao.impl.FileUserDao;
@@ -19,5 +20,9 @@ public final class DaoFactory {
 
     public static ReserveRecordDao getReserveRecordDao() {
         return FileReserveRecordDao.getInstance();
+    }
+
+    public static OperationLogDao getOperationLogDao() {
+        return FileOperationLogDao.getInstance();
     }
 }

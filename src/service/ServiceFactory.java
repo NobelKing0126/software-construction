@@ -1,5 +1,6 @@
 package service;
 
+import service.impl.OperationLogServiceImpl;
 import service.impl.ReserveRecordServiceImpl;
 import service.impl.ResourceServiceImpl;
 import service.impl.UserServiceImpl;
@@ -19,5 +20,9 @@ public final class ServiceFactory {
 
     public static ReserveRecordService getReserveRecordService() {
         return ReserveRecordServiceImpl.getInstance();
+    }
+
+    public static OperationLogService getOperationLogService() {
+        return OperationLogServiceImpl.getInstance();
     }
 }

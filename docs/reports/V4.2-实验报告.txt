@@ -1,0 +1,989 @@
+校园资源预约系统 V4.2 实验报告
+任务15：自定义注解实现无侵入自动日志
+
+一、实际环境与版本基线
+
+固定目录：C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统。
+实际编译器：C:\Users\22614\AppData\Local\Programs\Temurin8\jdk8u504-b01\bin\javac.exe
+实际运行器：C:\Users\22614\AppData\Local\Programs\Temurin8\jdk8u504-b01\bin\java.exe
+javac -version 的实际标准错误：javac 1.8.0_504，退出码0。
+java -version 的实际标准错误：
+openjdk version "1.8.0_504"
+OpenJDK Runtime Environment (Temurin)(build 1.8.0_504-b01)
+OpenJDK 64-Bit Server VM (Temurin)(build 25.504-b01, mixed mode)
+退出码0。全部Java源文件递归收集，以 -encoding UTF-8 编译；测试运行指定
+-Dfile.encoding=UTF-8。没有使用较新JDK的兼容目标替代JDK8运行。
+
+开始时分支：refactor/v3.3-layer-responsibilities。
+基线HEAD：4d1ade330c64dcdaa16d30ac99a8cca660534927。
+本地标签：v4.1。提交说明：V4.1: 完成任务14 Stream统计与资源热度排行。
+本地远程跟踪引用当时指向同一提交；未fetch，不据此推断远端实时状态。
+开始时暂存区为空；24个已跟踪文件存在未暂存改动，另有业务txt、Word、IDE文件及
+操作指南等未跟踪文件，out等忽略目录也已存在。
+
+重要核实结果：任务14的完整统计实现位于未提交工作区，而非上述HEAD内容。
+HEAD中的两个统计DTO和StatisticsConsole仍是空壳，统计Service/Controller接口尚缺；
+MenuView的菜单分派修复也未提交。因此本次功能基线采用开始时冻结的工作区源码，
+没有将“标签名为v4.1”直接当成完整统计实现已进入Git的证明。
+
+开始前保存了完整工作区/暂存区补丁、Git状态、已跟踪及忽略文件清单、全部54个
+Java源文件的冻结副本和SHA256。原暂存区未改动。生产源码采用局部补丁修改；
+原报告、教学文档、UML/SVG/XMI、IDE配置、Word及已有演示目录未编辑。
+没有读取或运行根目录业务txt或日志，没有读取/生成截图。
+所有辅助源码、编译产物、测试数据与原始运行记录位于新建的不冲突目录：
+.v42-verification-20261204/。所有Java进程cwd均为其内部独立场景目录。
+本版本提交号见 Git 版本记录。
+
+二、任务书核对及本次范围
+
+已从“实践\项目任务列表.docx”的正文XML读取任务15完整目标、开发要求、约束、
+验收标准，并核对任务14、16、17原文。本版使用纯JDK运行时注解和反射，完成同步
+操作日志采集、追加持久化、启动加载和管理员日志查询。
+继续保留当前MVC、Service/DAO接口、工厂、饿汉单例、ResourceStatus及统计DTO。
+没有引入第三方AOP/JSON框架、动态代理框架、线程池、并发锁、消息队列、数据库、
+配置驱动、适配器或装饰器；没有实现任务16的通用getter反射、属性复制、字段判空。
+没有新增或改绘UML、SVG、XMI。
+
+三、架构、调用链和职责
+
+原架构：View收集输入并展示Result；Controller协调调用；Service实现权限、校验、
+状态变化及保存失败恢复；DAO负责文件/内存；FileUtil维持原有业务文件的严格转义
+和全量原子替换保存。ControllerSupport.execute捕获BusinessException及
+DataAccessException并转换为中文Result.fail；check包装void权限预检。
+
+本次调用链：
+View -> Controller.execute/check -> ControllerSupport.invokeResult/invokeVoid
+     -> LogAspect.invoke(target, Method, args, currentUser)
+     -> 原Service实现 -> 原业务DAO
+     -> LogAspect构造OperationLogRecord -> OperationLogDao.append
+     -> 原Result或真实异常交还Controller。
+
+公共调用辅助代码按Service接口、方法名和声明参数类型获取Method；切面再以目标
+实现类、相同方法名和method.getParameterTypes()定位实际方法，优先读取实现方法
+的OperationLog注解，必要时读取传入Method的注解。没有通过实参.getClass()推断
+签名，因此null参数、基本类型int及重载可以正确定位。
+注解@Target(METHOD)、@Retention(RUNTIME)，String value()保存操作说明。
+
+八个被标注实现方法分别是：
+UserServiceImpl.register：“用户注册”；login：“用户登录”；
+ResourceServiceImpl.addResource：“新增校园资源”；modifyResource：“修改校园资源”；
+deleteResource：“删除校园资源”；
+ReserveRecordServiceImpl.submitReserve：“提交预约申请”；
+auditReserve：“审核预约”；cancelReserve：“取消预约”。
+auditReserve仍是唯一审核实现，参数中的APPROVE/REJECT及真实结果区分通过、驳回，
+失败不会伪称审核完成。所有原方法体保持不变，仅增加注解和import。
+普通查询、统计、权限预检及日志查询未标注，不产生操作日志。
+
+四、返回值和异常语义
+
+LogAspect只调用一次目标方法；成功时直接return原对象。invokeResult只有一处
+受控泛型转换；invokeVoid不强转为Result，原ControllerSupport.check语义保留。
+Result.fail仍是正常返回，记录success=false、原msg、data，不填exceptionMsg。
+InvocationTargetException只解包目标cause；日志记录真实异常类型、消息、堆栈、
+cause/suppressed链，再抛回同一异常。现有Service均无受检异常，BusinessException/
+DataAccessException原对象继续被原ControllerSupport转换为同样的中文提示。
+直接调用LogAspect时受检异常和Error也保持同一对象；公共Controller辅助对签名
+配置错误等非业务受检异常使用IllegalStateException交给原UI兜底。
+
+UserController.login原来的空账号、空密码校验及顺序保留。两种请求没有到达Service，
+不产生虚构日志。register的空输入由原Service校验，因此属于已执行方法的异常日志。
+
+五、日志字段与文本持久化
+
+logId：每次已注解调用使用UUID生成的记录标识，DAO拒绝重复ID。
+username：当前业务操作者；登录/注册为本次提交账号；缺失或空白统一为“未登录”。
+operateTime：切面执行目标业务前采集的本地LocalDateTime，不冒充历史业务时间。
+methodFullName：运行时目标实现类的全限定名加“.”和方法名。
+operationDesc：运行时注解value。
+params：当前方法参数顺序的可读文本，密码槽位遮蔽，null明确显示为null。
+resultInfo：正常返回Result的success、msg、data安全文本；异常时“未返回（抛出异常）”。
+exceptionMsg：正常返回为空字符串；异常时为脱敏后的真实异常堆栈。
+实体提供无参、全参构造，全部getter/setter及toString。
+
+FileOperationLogDao采用独立的饿汉单例，不继承全量save语义的AbstractFileDao。
+DaoFactory.getOperationLogDao()返回接口；DAO遵循现有数据访问风格，append为void，
+findAll返回独立列表，实体仍共享；Service/Controller查询返回Result<List<...>>。
+
+operation_log.txt使用UTF-8，每条记录一物理行，固定八字段：
+logId|username|operateTime|methodFullName|operationDesc|params|resultInfo|exceptionMsg
+字段转义沿用：反斜杠写为\\，分隔符写为\|，CR写为\r，LF写为\n。
+日志独有的原始\0表示null，字面“\0”则按反斜杠转义写为“\\0”，与空字符串区分。
+必填元数据必须有效；params/resultInfo允许null，exceptionMsg必须非null。
+严格拒绝错误字段数、无效时间、重复/空ID、坏转义、坏UTF-8、空记录及非法null标记。
+启动全部解析成功后才将记录放入内存；不会公布部分历史列表为成功加载结果。
+缺失日志文件创建为空；已存在空文件加载成功。有效末行没有行尾换行时，下次追加
+仅补记录之间的换行，既有文件前缀逐字节保留，不修复任何损坏记录。
+
+新增记录先校验和格式化，再以APPEND打开文件，写入及try-with-resources关闭全部
+成功后才加入内存。历史日志不覆盖；未修改FileUtil、原DAO基类及三个业务DAO，
+user.txt/resource.txt/reserve.txt格式、旧八字段读取和保存行为保持原样。
+
+六、账号识别与脱敏
+
+登录/注册由UserService目标和准确的方法签名识别，使用本次args[0]，忽略旧会话。
+密码参数槽位固定写password=***，不直接调用User.toString；User只明确拼接账号、
+遮蔽标记、角色和注册时间。对提交密码、当前User、直接User参数及返回User中的
+非空密码收集去敏材料，按长度从长到短替换日志文本中的匹配内容。
+此替换用于参数、Result消息/数据、异常完整堆栈和账号，覆盖异常或结果回显密码的
+路径，同时不修改原Result、User或异常对象。
+仅格式化现有核心业务的标量、枚举、日期、User、CampusResource、ReserveRecord和
+Result；未知类型只记录类型名，不执行未知toString，不遍历getter。
+这是当前签名需要的最小格式化，不是任意对象图或任意自由文本的通用秘密检测器。
+若以后增加新的含凭据参数类型，需同步补充显式脱敏规则；本版不声称覆盖未传入的
+其他账号密码或未知嵌套凭据。测试只用独立生成的测试账号，不使用真实密码。
+
+七、日志故障策略及实际限制
+
+加载异常在日志DAO构造内转换为不可用状态，单例仍可取得，不使类初始化永久失败。
+SystemMain在user、resource、reserve按原顺序加载成功后单独加载日志。日志加载失败
+提示“操作日志加载失败，日志功能暂不可用，请管理员检查 operation_log.txt。”后
+继续进入主界面，保留原业务文件加载失败时的终止和中文提示。
+
+追加/关闭失败不加入新记录，保存此前成功的内存项，停用本次进程后续日志读写，
+查询明确失败；不以空集合冒充成功，不自动修复、清空或重新追加可疑文件。
+LogAspect捕获日志格式化/DAO的RuntimeException，仅首次在标准错误提示：
+“操作日志记录失败，业务执行结果不受影响；请管理员检查 operation_log.txt。”
+提示不输出原始输入/损坏日志内容。业务Result和原业务异常照常返回，不重试业务，
+不回滚已完成的业务；故障期间记录会缺失，界面不声称日志保存成功。
+恢复需管理员检查文件并重启进程；恢复文件权限不会在同一进程自动恢复日志写入。
+
+普通APPEND不是事务：写入中途I/O失败或进程/断电可能留下不完整尾部，关闭失败也
+可能出现文件已写但内存未确认的情况。本版只保证应用不将未确认记录发布为成功，
+不保证断电原子性或自动恢复。未模拟磁盘满/物理断电，不提供多进程写入保护。
+当前使用单线程控制台；同步日志会占用调用时间，并发改造仍留任务17。
+
+八、管理员日志查询和可读性整理
+
+新增OperationLogService/Impl、OperationLogController、OperationLogConsole。
+管理员新增18“查看全部操作日志”、19“按用户名查询操作日志”，原编号与输入顺序
+保留。全部/按用户名结果均通过Stream按operateTime倒序；用户名精确匹配，Optional
+统一校验null/空白查询值。空集合与未匹配分别给友好中文成功结果。
+Service.requireAdminAccess复用AbstractService.requireRole和原PermissionDeniedException。
+学生/null直接调用Service或Controller也拒绝。猜测18/19时先校验权限，再读用户名；
+学生菜单不显示日志项。查询不标注日志注解，不会递归制造日志。
+
+整理的具体收益：
+1. main仅调用startApplication；启动方法按原业务加载、独立日志加载、主界面运行
+   三步组织，日志故障与业务启动故障有清楚区别，没有新建万能应用类。
+2. ControllerSupport集中getMethod/异常传播和唯一泛型转换，Controller只列出准确
+   方法签名与参数；原execute/check转换职责和登录预检保持可见。
+3. LogAspect主流程只负责定位、调用和分支记录；record、formatParams、formatValue、
+   collectSecrets、stackTrace各承担完整职责，业务方法体没有散落日志代码。
+4. OperationLogConsole集中日志八字段展示及菜单读参，不让View直接访问DAO，也不
+   将日志查询塞入预约Service。没有为菜单编号、单个getter或赋值增加碎片化方法。
+
+九、真实验证记录
+
+测试先冻结源，再执行旧回归；基线原功能63/63、任务14共16/16通过，两个javac退出0。
+缺失功能测试先验证：FeatureGate及独立DAO/查询测试在基线因缺少对应API得到预期
+AssertionError/退出1；实现完成后编译与运行转为退出0。
+测试均使用新JVM隔离加载/重启/故障，不用根数据，不篡改旧测试断言。
+
+新增真实Controller链：注册/重复注册/空账号，成功和失败登录，资源新增/修改/删除
+及失败，三条预约提交与空时间失败，通过、重复审核拒绝、带中文多行原因的驳回、
+PASS删除保护、PASS取消及重复取消、PENDING取消，均核对方法、账号、说明、时间、
+日志数和异常字段。共22条日志，230项检查通过；新JVM重载仍22条，两项检查通过。
+日志查询和统计/普通查询之后仍22条；两个空登录预检没有增加日志。
+额外Aspect用例覆盖接口Method+实现注解、重载null、未注解void/查询、原Result引用、
+Result.fail空异常字段、原业务异常引用、旧会话身份隔离及回显密码去敏，13项通过。
+独立审查用例覆盖零参数null数组、受检异常/Error身份、未知对象不调用toString等，
+14项通过。业务数据保存失败经真实Controller测试9项通过，原DataAccessException
+和中文保存失败结果保留，内存回滚正确，再次人工请求成功且只新增一条日志。
+
+日志DAO独立22个场景通过：追加/读取/重启、中文/分隔符/反斜杠/CR/LF/完整堆栈，
+null与空串、无末行换行、重复ID及各类损坏输入、只读追加失败后停用及内存不增。
+查询/权限/菜单/八字段展示38项通过，损坏日志启动继续运行6项通过。
+日志故障与业务组合：损坏文件、同名目录、只读文件、Windows独占文件句柄拒绝读取
+分别在新JVM运行。每组7项通过，注册仍成功、错误密码仍返回原提示、正确登录成功，
+业务Result/异常引用及目标次数保持，查询日志明确不可用；原文件字节逐一核对未变。
+所有上述绿色编译及Java进程退出0，具体标准输出、标准错误、文件摘要见后附实测摘录。
+
+十、版本提交与待处理事项
+
+任务15工作区实现及专项验证已完成；完整新版回归和提交候选隔离结果在后附核验中记录。
+完成候选实现、验证及精确补丁审查后，用户明确授权“纳入这8个源码补丁并提交V4.2”。
+本次提交包含已核对的25个源码文件及本报告；不能把此前的工作区通过等同于仅任务15
+补丁可独立交付。SystemMain原有cause判断简化与任务15无关，继续保留为未提交用户
+改动。其他原有配置、文档、报告、图及数据不纳入。未推送远端，未创建或推送v4.2标签。
+未做第三方框架/通用反射/并发/断电测试，原因是超出本任务范围或普通追加没有对应保证。
+无截图，未编造任何运行记录。
+
+十一、最终回归、差异和提交隔离核验
+
+实际验证版本：baseline
+源码：C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统\.v42-verification-20261204\baseline-src\src
+运行前后源码哈希一致：True
+独立进程数：83
+regression：63/63，runner exit=0
+逐场景实际结果（名称 / passed / Java exit）：
+  register-rollback / True / 0
+  register-rollback-restart / True / 0
+  resource-add-rollback / True / 0
+  resource-add-rollback-restart / True / 0
+  resource-modify-rollback / True / 0
+  resource-modify-rollback-restart / True / 0
+  resource-delete-rollback / True / 0
+  resource-delete-rollback-restart / True / 0
+  null-validation / True / 0
+  null-validation-restart / True / 0
+  data-access-cause / True / 0
+  data-access-cause-restart / True / 0
+  dao-partial-save / True / 0
+  dao-partial-save-restart / True / 0
+  readonly-delete-rollback / True / 0
+  readonly-delete-rollback-restart / True / 0
+  users / True / 0
+  users-restart / True / 0
+  resources / True / 0
+  resources-restart / True / 0
+  permissions / True / 0
+  permissions-restart / True / 0
+  reservations / True / 0
+  reservations-restart / True / 0
+  history / True / 0
+  history-restart / True / 0
+  escaping / True / 0
+  escaping-restart / True / 0
+  dao-contracts / True / 0
+  dao-contracts-restart / True / 0
+  reserve-submit-rollback / True / 0
+  reserve-submit-rollback-restart / True / 0
+  reserve-approve-record-rollback / True / 0
+  reserve-approve-record-rollback-restart / True / 0
+  reserve-approve-resource-rollback / True / 0
+  reserve-approve-resource-rollback-restart / True / 0
+  reserve-reject-rollback / True / 0
+  reserve-reject-rollback-restart / True / 0
+  reserve-cancel-resource-rollback / True / 0
+  reserve-cancel-resource-rollback-restart / True / 0
+  dao-replace-failure / True / 0
+  dao-replace-failure-restart / True / 0
+  cli-eof-main / True / 0
+  cli-eof-login / True / 0
+  cli-invalid-date / True / 0
+  cli-eof-register / True / 0
+  cli-eof-student-menu / True / 0
+  cli-eof-reserve-id / True / 0
+  cli-eof-reserve-time / True / 0
+  cli-eof-reserve-remark / True / 0
+  cli-eof-cancel / True / 0
+  cli-valid-leap-date / True / 0
+  cli-invalid-century-date / True / 0
+  cli-invalid-hour / True / 0
+  cli-login-logout / True / 0
+  cli-password-spaces / True / 0
+  cli-resource-trim / True / 0
+  cli-remark-spaces / True / 0
+  cli-reject-reason-spaces / True / 0
+  cli-student-admin-actions / True / 0
+  cli-admin-student-actions / True / 0
+  cli-malformed-user / True / 0
+  cli-malformed-reserve / True / 0
+task14：16/16，runner exit=0
+逐场景实际结果（名称 / passed / Java exit）：
+  api-mixed / True / 0
+  api-empty / True / 0
+  api-sparse / True / 0
+  api-permissions / True / 0
+  api-dynamic / True / 0
+  cli-resources / True / 0
+  cli-top2 / True / 0
+  cli-users / True / 0
+  cli-summary / True / 0
+  cli-invalid-topn-text / True / 0
+  cli-invalid-topn-zero / True / 0
+  cli-invalid-topn-negative / True / 0
+  cli-invalid-topn-empty / True / 0
+  cli-invalid-topn-overflow / True / 0
+  cli-eof-topn / True / 0
+  cli-student-denied / True / 0
+
+实际验证版本：changed
+源码：C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统\src
+运行前后源码哈希一致：True
+独立进程数：83
+regression：63/63，runner exit=0
+逐场景实际结果（名称 / passed / Java exit）：
+  register-rollback / True / 0
+  register-rollback-restart / True / 0
+  resource-add-rollback / True / 0
+  resource-add-rollback-restart / True / 0
+  resource-modify-rollback / True / 0
+  resource-modify-rollback-restart / True / 0
+  resource-delete-rollback / True / 0
+  resource-delete-rollback-restart / True / 0
+  null-validation / True / 0
+  null-validation-restart / True / 0
+  data-access-cause / True / 0
+  data-access-cause-restart / True / 0
+  dao-partial-save / True / 0
+  dao-partial-save-restart / True / 0
+  readonly-delete-rollback / True / 0
+  readonly-delete-rollback-restart / True / 0
+  users / True / 0
+  users-restart / True / 0
+  resources / True / 0
+  resources-restart / True / 0
+  permissions / True / 0
+  permissions-restart / True / 0
+  reservations / True / 0
+  reservations-restart / True / 0
+  history / True / 0
+  history-restart / True / 0
+  escaping / True / 0
+  escaping-restart / True / 0
+  dao-contracts / True / 0
+  dao-contracts-restart / True / 0
+  reserve-submit-rollback / True / 0
+  reserve-submit-rollback-restart / True / 0
+  reserve-approve-record-rollback / True / 0
+  reserve-approve-record-rollback-restart / True / 0
+  reserve-approve-resource-rollback / True / 0
+  reserve-approve-resource-rollback-restart / True / 0
+  reserve-reject-rollback / True / 0
+  reserve-reject-rollback-restart / True / 0
+  reserve-cancel-resource-rollback / True / 0
+  reserve-cancel-resource-rollback-restart / True / 0
+  dao-replace-failure / True / 0
+  dao-replace-failure-restart / True / 0
+  cli-eof-main / True / 0
+  cli-eof-login / True / 0
+  cli-invalid-date / True / 0
+  cli-eof-register / True / 0
+  cli-eof-student-menu / True / 0
+  cli-eof-reserve-id / True / 0
+  cli-eof-reserve-time / True / 0
+  cli-eof-reserve-remark / True / 0
+  cli-eof-cancel / True / 0
+  cli-valid-leap-date / True / 0
+  cli-invalid-century-date / True / 0
+  cli-invalid-hour / True / 0
+  cli-login-logout / True / 0
+  cli-password-spaces / True / 0
+  cli-resource-trim / True / 0
+  cli-remark-spaces / True / 0
+  cli-reject-reason-spaces / True / 0
+  cli-student-admin-actions / True / 0
+  cli-admin-student-actions / True / 0
+  cli-malformed-user / True / 0
+  cli-malformed-reserve / True / 0
+task14：16/16，runner exit=0
+逐场景实际结果（名称 / passed / Java exit）：
+  api-mixed / True / 0
+  api-empty / True / 0
+  api-sparse / True / 0
+  api-permissions / True / 0
+  api-dynamic / True / 0
+  cli-resources / True / 0
+  cli-top2 / True / 0
+  cli-users / True / 0
+  cli-summary / True / 0
+  cli-invalid-topn-text / True / 0
+  cli-invalid-topn-zero / True / 0
+  cli-invalid-topn-negative / True / 0
+  cli-invalid-topn-empty / True / 0
+  cli-invalid-topn-overflow / True / 0
+  cli-eof-topn / True / 0
+  cli-student-denied / True / 0
+
+实际验证版本：candidate
+源码：C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统\.v42-verification-20261204\commit-check\final\approval-candidate\src
+运行前后源码哈希一致：True
+独立进程数：83
+regression：63/63，runner exit=0
+逐场景实际结果（名称 / passed / Java exit）：
+  register-rollback / True / 0
+  register-rollback-restart / True / 0
+  resource-add-rollback / True / 0
+  resource-add-rollback-restart / True / 0
+  resource-modify-rollback / True / 0
+  resource-modify-rollback-restart / True / 0
+  resource-delete-rollback / True / 0
+  resource-delete-rollback-restart / True / 0
+  null-validation / True / 0
+  null-validation-restart / True / 0
+  data-access-cause / True / 0
+  data-access-cause-restart / True / 0
+  dao-partial-save / True / 0
+  dao-partial-save-restart / True / 0
+  readonly-delete-rollback / True / 0
+  readonly-delete-rollback-restart / True / 0
+  users / True / 0
+  users-restart / True / 0
+  resources / True / 0
+  resources-restart / True / 0
+  permissions / True / 0
+  permissions-restart / True / 0
+  reservations / True / 0
+  reservations-restart / True / 0
+  history / True / 0
+  history-restart / True / 0
+  escaping / True / 0
+  escaping-restart / True / 0
+  dao-contracts / True / 0
+  dao-contracts-restart / True / 0
+  reserve-submit-rollback / True / 0
+  reserve-submit-rollback-restart / True / 0
+  reserve-approve-record-rollback / True / 0
+  reserve-approve-record-rollback-restart / True / 0
+  reserve-approve-resource-rollback / True / 0
+  reserve-approve-resource-rollback-restart / True / 0
+  reserve-reject-rollback / True / 0
+  reserve-reject-rollback-restart / True / 0
+  reserve-cancel-resource-rollback / True / 0
+  reserve-cancel-resource-rollback-restart / True / 0
+  dao-replace-failure / True / 0
+  dao-replace-failure-restart / True / 0
+  cli-eof-main / True / 0
+  cli-eof-login / True / 0
+  cli-invalid-date / True / 0
+  cli-eof-register / True / 0
+  cli-eof-student-menu / True / 0
+  cli-eof-reserve-id / True / 0
+  cli-eof-reserve-time / True / 0
+  cli-eof-reserve-remark / True / 0
+  cli-eof-cancel / True / 0
+  cli-valid-leap-date / True / 0
+  cli-invalid-century-date / True / 0
+  cli-invalid-hour / True / 0
+  cli-login-logout / True / 0
+  cli-password-spaces / True / 0
+  cli-resource-trim / True / 0
+  cli-remark-spaces / True / 0
+  cli-reject-reason-spaces / True / 0
+  cli-student-admin-actions / True / 0
+  cli-admin-student-actions / True / 0
+  cli-malformed-user / True / 0
+  cli-malformed-reserve / True / 0
+task14：16/16，runner exit=0
+逐场景实际结果（名称 / passed / Java exit）：
+  api-mixed / True / 0
+  api-empty / True / 0
+  api-sparse / True / 0
+  api-permissions / True / 0
+  api-dynamic / True / 0
+  cli-resources / True / 0
+  cli-top2 / True / 0
+  cli-users / True / 0
+  cli-summary / True / 0
+  cli-invalid-topn-text / True / 0
+  cli-invalid-topn-zero / True / 0
+  cli-invalid-topn-negative / True / 0
+  cli-invalid-topn-empty / True / 0
+  cli-invalid-topn-overflow / True / 0
+  cli-eof-topn / True / 0
+  cli-student-denied / True / 0
+
+严格对照：baseline-vs-changed
+场景=58，业务产物=274，stdout/stderr=166，其他差异=0
+原始业务产物逐字节相同=227
+只对实际运行时间窗内生成时间、UUID v4、精确场景路径和两条新增菜单行作正规化，
+对应每处原值保存在同目录normalizations.json；未忽略其他业务内容或错误提示。
+
+严格对照：changed-vs-candidate
+场景=58，业务产物=274，stdout/stderr=166，其他差异=0
+原始业务产物逐字节相同=238
+只对实际运行时间窗内生成时间、UUID v4、精确场景路径和两条新增菜单行作正规化，
+对应每处原值保存在同目录normalizations.json；未忽略其他业务内容或错误提示。
+
+相对V4.1预期差异：管理员菜单增加18/19，业务实际调用产生operation_log.txt；
+只读查询不记日志。日志故障时新增明确诊断，业务结果保持；测试时间、UUID及临时
+绝对路径随运行改变。严格对照未发现其他差异。
+
+提交隔离：仅baseline->current日志增量在HEAD快照应用检查exit=1，涉及四个重叠文件；
+反向排除原统计类型/接口的语义候选javac exit=1（5个错误），无法保留四项统计。
+待审批完整源码候选包含本轮21文件增量与8个原任务14必要补丁，合并去重25文件，
+排除SystemMain原有的cause判断简化。HEAD快照重放check/apply均0，候选独立编译0，
+候选日志集成230项、重启2项、Aspect13项通过；候选全套63+16回归见上表。
+本段记录先验证候选、再获用户授权的过程；8个原有源码补丁已获明确纳入授权。
+已获额外授权的8文件：
+  src/controller/ReserveController.java
+  src/entity/ResourceStatDTO.java
+  src/entity/UserReserveStatDTO.java
+  src/service/ReserveRecordService.java
+  src/service/impl/ReserveRecordServiceImpl.java
+  src/view/ConsoleOutput.java
+  src/view/MenuView.java
+  src/view/StatisticsConsole.java
+approval-v42-with-task14.patch SHA256=86df0ef7ff9d036126c891f7d2d6bcd4df64a8a8cd669883f49060c5d35ac4bb
+original-task14-prerequisite.patch SHA256=689a6ce84ef8478f3f5e10ead907c47118d09e3809387b81355b8f460a2cdac7
+v42-incremental-only.patch SHA256=62a238c1e8197c4a7fa292adee27c6463515f5f55140a5b9666a786b1829e3c6
+excluded-user-systemmain.patch SHA256=ab086da153242ad1d8b7e059a0e78597c56b5f9b82bae1a4feea3bc527467795
+
+十二、问题定位与处理过程
+1. 标签与实际Git内容不同：通过HEAD源码和工作区diff定位任务14未提交，冻结基线；
+   构造并验证审批候选，得到用户明确授权后才纳入8个原有源码补丁。
+2. 接口Method没有实现注解：按声明参数类型定位实现方法，null重载用例验证命中。
+3. 原DAO save是全量替换：日志采用独立追加DAO，不改原文件工具和业务持久化规则。
+4. 初始化失败可污染饿汉类：日志DAO内部保存失败状态，业务继续，查询明确失败。
+5. 首次完整日志菜单测试的夹具误用ADMIN/STUDENT大写文件值，原读取器按既有小写
+   code拒绝，测试失败记录保留在console-log-flow/process.json；改夹具为admin/student后
+   console-log-flow-valid运行9项全部通过，没有因此修改产品读取规则。
+6. 提交副本首次逐字节比较受CRLF/LF影响，最终按源码文本核对补丁重放，再用实际
+   JDK8编译和运行验证，未将换行差异当作编译通过证明。
+
+十三、实际输入、标准输出、标准错误与文件结果摘录
+以下为测试进程原始结果；无输出时明确标为空。测试密码在报告输入中用占位标记，
+生产根目录密码从未读取。未将断言失败改写为成功；预期RED及夹具失败另有原始记录。
+Task15Check输入：无stdin；场景名作为main参数，测试账号admin/student/absent，
+资源初值“中文|教室”、位置“楼\1”、描述两行，修改为“新教室”；预约开始时间
+取实测now+30天，三段相邻1小时，备注null或“驳回测试”/“待审取消”；
+驳回原因包含中文、|、反斜杠及换行。密码为仅测试使用的非空字串，失败登录追加bad；
+空账号用null，空密码用空串。具体调用和断言在临时Task15Check.java。
+
+--- compile / exit=0 ---
+cwd=C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统\.v42-verification-20261204\task15-run-final
+stdout:
+(空)
+stderr:
+(空)
+
+--- integration / exit=0 ---
+cwd=C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统\.v42-verification-20261204\task15-run-final\integration
+stdout:
+RESULT false 账号不能为空。
+RESULT false 密码不能为空。
+RESULT true 注册成功。
+LOG 1 student UserServiceImpl.register exception=false
+RESULT false 账号已存在，注册失败。
+LOG 2 student UserServiceImpl.register exception=true
+RESULT false 账号不能为空。
+LOG 3 未登录 UserServiceImpl.register exception=true
+RESULT true 登录成功，欢迎使用校园资源预约系统！
+LOG 4 student UserServiceImpl.login exception=false
+RESULT false 密码错误，登录失败。
+LOG 5 student UserServiceImpl.login exception=true
+RESULT false 用户不存在，登录失败。
+LOG 6 absent UserServiceImpl.login exception=true
+RESULT false 权限不足，仅管理员可以管理校园资源。
+LOG 7 student ResourceServiceImpl.addResource exception=true
+RESULT true 资源新增成功，资源 ID：39b87b34-58dd-4300-9f99-1c456db7bf83
+LOG 8 admin ResourceServiceImpl.addResource exception=false
+RESULT true 资源修改成功。
+LOG 9 admin ResourceServiceImpl.modifyResource exception=false
+RESULT false 资源不存在，无法修改。
+LOG 10 admin ResourceServiceImpl.modifyResource exception=true
+LOG 11 student ReserveRecordServiceImpl.submitReserve exception=false
+LOG 12 student ReserveRecordServiceImpl.submitReserve exception=false
+LOG 13 student ReserveRecordServiceImpl.submitReserve exception=false
+RESULT false 预约开始时间和结束时间不能为空。
+LOG 14 student ReserveRecordServiceImpl.submitReserve exception=true
+RESULT true 预约审核通过。
+LOG 15 admin ReserveRecordServiceImpl.auditReserve exception=false
+RESULT false 该预约已处理，不能重复审核。
+LOG 16 admin ReserveRecordServiceImpl.auditReserve exception=true
+RESULT true 预约审核驳回。
+LOG 17 admin ReserveRecordServiceImpl.auditReserve exception=false
+RESULT false 存在已通过预约，不能删除资源。
+LOG 18 admin ResourceServiceImpl.deleteResource exception=true
+RESULT true 预约取消成功。
+LOG 19 student ReserveRecordServiceImpl.cancelReserve exception=false
+RESULT false 当前预约状态不可取消。
+LOG 20 student ReserveRecordServiceImpl.cancelReserve exception=true
+RESULT true 预约取消成功。
+LOG 21 student ReserveRecordServiceImpl.cancelReserve exception=false
+RESULT true 资源删除成功。
+LOG 22 admin ResourceServiceImpl.deleteResource exception=false
+RESULT false 权限不足，仅管理员可以查询操作日志。
+RESULT false 权限不足，仅管理员可以查询操作日志。
+RESULT true 未找到该用户的操作日志。
+LOG_COUNT=22
+PASS integration checks=230
+
+stderr:
+(空)
+
+--- restart / exit=0 ---
+cwd=C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统\.v42-verification-20261204\task15-run-final\integration
+stdout:
+RESTART_COUNT=22
+PASS restart checks=2
+
+stderr:
+(空)
+
+--- aspect / exit=0 ---
+cwd=C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统\.v42-verification-20261204\task15-run-final\aspect
+stdout:
+ASPECT_CALLS=5 LOG_COUNT=5
+PASS aspect checks=13
+
+stderr:
+(空)
+
+--- business-fault / exit=0 ---
+cwd=C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统\.v42-verification-20261204\task15-run-final\business-fault
+stdout:
+RESULT false 保存数据失败：C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统\.v42-verification-20261204\task15-run-final\business-fault\user.txt。C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统\.v42-verification-20261204\task15-run-final\business-fault\user.txt.1294386544276309541.tmp -> C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统\.v42-verification-20261204\task15-run-final\business-fault\user.txt
+RESULT true 注册成功。
+PASS business-fault checks=9
+
+stderr:
+(空)
+
+--- corrupt / exit=0 ---
+cwd=C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统\.v42-verification-20261204\task15-run-final\corrupt
+stdout:
+RESULT true 注册成功。
+RESULT false 密码错误，登录失败。
+RESULT true 登录成功，欢迎使用校园资源预约系统！
+LOG_UNAVAILABLE 操作日志加载失败，日志功能暂不可用，请管理员检查 operation_log.txt。
+PASS fault checks=7
+
+stderr:
+操作日志记录失败，业务执行结果不受影响；请管理员检查 operation_log.txt。
+
+
+--- unreadable-directory / exit=0 ---
+cwd=C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统\.v42-verification-20261204\task15-run-final\unreadable-directory
+stdout:
+RESULT true 注册成功。
+RESULT false 密码错误，登录失败。
+RESULT true 登录成功，欢迎使用校园资源预约系统！
+LOG_UNAVAILABLE 操作日志加载失败，日志功能暂不可用，请管理员检查 operation_log.txt。
+PASS fault checks=7
+
+stderr:
+操作日志记录失败，业务执行结果不受影响；请管理员检查 operation_log.txt。
+
+
+--- readonly / exit=0 ---
+cwd=C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统\.v42-verification-20261204\task15-run-final\readonly
+stdout:
+RESULT true 注册成功。
+RESULT false 密码错误，登录失败。
+RESULT true 登录成功，欢迎使用校园资源预约系统！
+LOG_UNAVAILABLE 操作日志追加失败，日志功能暂不可用，请管理员检查 operation_log.txt。
+PASS fault checks=7
+
+stderr:
+操作日志记录失败，业务执行结果不受影响；请管理员检查 operation_log.txt。
+
+
+--- locked-read / exit=0 ---
+cwd=C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统\.v42-verification-20261204\task15-run-final\locked-read
+stdout:
+RESULT true 注册成功。
+RESULT false 密码错误，登录失败。
+RESULT true 登录成功，欢迎使用校园资源预约系统！
+LOG_UNAVAILABLE 操作日志加载失败，日志功能暂不可用，请管理员检查 operation_log.txt。
+PASS fault checks=7
+
+stderr:
+操作日志记录失败，业务执行结果不受影响；请管理员检查 operation_log.txt。
+
+
+--- feature-green / exit=0 ---
+cwd=C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统\.v42-verification-20261204\task15-run-final
+stdout:
+PASS task15 feature presence
+
+stderr:
+(空)
+
+文件校验：aspect
+operation_log.txt size=1801 SHA256=574bffb34093aa54a55dc69914911287e86c99a26b35f697a2f828f04459f6e6
+
+文件校验：business-fault
+operation_log.txt size=2982 SHA256=6e3297a8a6f626860c2b0927ef3e6c0e970da971ac9d2dda4a267f6c4d26ded3
+user.txt size=67 SHA256=366fcba10905844d7b8ac7c0c5e74979eef5bf042c8c855b4344ac0f201002fe
+
+文件校验：corrupt
+operation_log.txt size=25 SHA256=0143d01e026a7d41b64acd595c5e9026594f912191f8e6716bb15a03ea4974b4
+user.txt size=68 SHA256=d6214737c4838f4e9b219a0bb9014670948ad402b5bd2c4aee50b03839f99fa9
+
+文件校验：integration
+expected-log-count.txt size=2 SHA256=785f3ec7eb32f30b90cd0fcf3657d388b5ff4297f2f9716ff66e9b69c05ddd09
+operation_log.txt size=19760 SHA256=5a522131d6ea9352a44e503862bd75c25b3e709d2d833fa6b40b1d7ffb3fba28
+reserve.txt size=568 SHA256=06e0188332eccf05ac4440e3713f6e9050d9f740439d3de7843926df68217438
+resource.txt size=0 SHA256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+user.txt size=62 SHA256=027d522dc7afb7d11b86982631cd021fc59ec75a63eaa89b4ed539ec478cc433
+
+文件校验：locked-read
+operation_log.txt size=64 SHA256=e98ebbf61f9fec7de74d6f079a9bdf756485021138ac289b67ef9525888bd32c
+user.txt size=68 SHA256=b0cc0db6ae14d621233143699f9fad774544d99cac5beb1b84e47bd184fca51d
+
+文件校验：readonly
+operation_log.txt size=64 SHA256=e98ebbf61f9fec7de74d6f079a9bdf756485021138ac289b67ef9525888bd32c
+user.txt size=68 SHA256=6d521abeae2516807b1818ac174e1194b4fa13e327e37851cf68d7b394214aa6
+
+文件校验：unreadable-directory
+user.txt size=68 SHA256=d88fd89988036acab778cead98b9c93b2cdd15d33ad2725be266a4e0570a219b
+
+--- 存储DAO独立场景 ---
+green-append-failure exit=0
+stdout: PASS storage append-failure
+stderr: (空)
+green-bad-escape exit=0
+stdout: PASS storage load-failure
+stderr: (空)
+green-bad-time exit=0
+stdout: PASS storage load-failure
+stderr: (空)
+green-blank-id exit=0
+stdout: PASS storage load-failure
+stderr: (空)
+green-blank-line exit=0
+stdout: PASS storage load-failure
+stderr: (空)
+green-blank-username exit=0
+stdout: PASS storage load-failure
+stderr: (空)
+green-compile exit=0
+stdout: (空)
+stderr: (空)
+green-duplicate-id exit=0
+stdout: PASS storage load-failure
+stderr: (空)
+green-empty exit=0
+stdout: PASS storage empty
+stderr: (空)
+green-extra-field exit=0
+stdout: PASS storage load-failure
+stderr: (空)
+green-invalid-record exit=0
+stdout: PASS storage invalid-record
+stderr: (空)
+green-invalid-utf8 exit=0
+stdout: PASS storage load-failure
+stderr: (空)
+green-null-exception exit=0
+stdout: PASS storage load-failure
+stderr: (空)
+green-null-marker-prefix exit=0
+stdout: PASS storage load-failure
+stderr: (空)
+green-null-marker-suffix exit=0
+stdout: PASS storage load-failure
+stderr: (空)
+green-null-method exit=0
+stdout: PASS storage load-failure
+stderr: (空)
+green-path-is-directory exit=0
+stdout: PASS storage load-failure
+stderr: (空)
+green-read exit=0
+stdout: PASS storage read
+stderr: (空)
+green-short-fields exit=0
+stdout: PASS storage load-failure
+stderr: (空)
+green-trailing-escape exit=0
+stdout: PASS storage load-failure
+stderr: (空)
+green-without-line-end-restart exit=0
+stdout: PASS storage two-records
+stderr: (空)
+green-without-line-end exit=0
+stdout: PASS storage without-line-end
+stderr: (空)
+green-write exit=0
+stdout: PASS storage write
+stderr: (空)
+
+--- 查询与独立审查 ---
+green-results.json
+{
+  "compile": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "query": {
+    "exit": 0,
+    "stdout": "QUERY CHECK PASSED: 38 assertions\n",
+    "stderr": ""
+  },
+  "bad_startup": {
+    "exit": 0,
+    "stdout": "操作日志加载失败，日志功能暂不可用，请管理员检查 operation_log.txt。\n校园资源预约系统\n1. 登录\n2. 注册\n0. 退出\n请选择：已退出系统。\n",
+    "stderr": "",
+    "assertions": {
+      "startup exits normally": true,
+      "safe log warning": true,
+      "main menu survives": true,
+      "input consumed normally": true,
+      "malformed data not leaked": true,
+      "no stack leak": true
+    }
+  }
+}
+review-results.json
+{
+  "compile": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "run": {
+    "exit": 0,
+    "stdout": "REVIEW CHECK PASSED: 14 assertions\n",
+    "stderr": "",
+    "directory": "C:\\Users\\22614\\Desktop\\大三上\\软件构造\\校园资源预约系统\\.v42-verification-20261204\\query-check\\review-run-7x2ddjk6"
+  }
+}
+
+--- 完整SystemMain日志菜单流程 ---
+stdin（逐行，密码占位）：
+1
+admin
+[独立测试密码]
+18
+19
+nobody
+0
+1
+student
+[独立测试密码]
+18
+19
+0
+0
+
+exit=0
+stdout:
+校园资源预约系统
+1. 登录
+2. 注册
+0. 退出
+请选择：请输入账号：请输入密码：登录成功，欢迎使用校园资源预约系统！
+管理员资源管理菜单
+1. 新增资源
+2. 查询全部资源
+3. 修改资源
+4. 删除资源
+5. 按名称查询资源
+6. 按 ID 查询资源
+7. 查询全部预约
+8. 按记录 ID 审核预约
+9. 按条件查询预约
+13. 查看全部待审核预约
+14. 资源使用统计
+15. 热门资源排行
+16. 用户预约统计
+17. 预约状态汇总
+18. 查看全部操作日志
+19. 按用户名查询操作日志
+0. 退出登录
+请选择：查询全部操作日志成功。
+日志 ID：eb80512b-f522-42ca-bd5e-446caa3687b8
+操作用户：admin
+操作时间：2026-12-04T23:21:28.503
+方法全限定名：service.impl.UserServiceImpl.login
+操作描述：用户登录
+参数摘要：[admin, password=***]
+结果摘要：Result{success=true, msg='登录成功，欢迎使用校园资源预约系统！', data=User{username='admin', password=***, role=ADMIN, registerTime=2026-01-01T10:00}}
+异常信息：
+
+管理员资源管理菜单
+1. 新增资源
+2. 查询全部资源
+3. 修改资源
+4. 删除资源
+5. 按名称查询资源
+6. 按 ID 查询资源
+7. 查询全部预约
+8. 按记录 ID 审核预约
+9. 按条件查询预约
+13. 查看全部待审核预约
+14. 资源使用统计
+15. 热门资源排行
+16. 用户预约统计
+17. 预约状态汇总
+18. 查看全部操作日志
+19. 按用户名查询操作日志
+0. 退出登录
+请选择：请输入查询用户名：未找到该用户的操作日志。
+管理员资源管理菜单
+1. 新增资源
+2. 查询全部资源
+3. 修改资源
+4. 删除资源
+5. 按名称查询资源
+6. 按 ID 查询资源
+7. 查询全部预约
+8. 按记录 ID 审核预约
+9. 按条件查询预约
+13. 查看全部待审核预约
+14. 资源使用统计
+15. 热门资源排行
+16. 用户预约统计
+17. 预约状态汇总
+18. 查看全部操作日志
+19. 按用户名查询操作日志
+0. 退出登录
+请选择：已退出登录。
+校园资源预约系统
+1. 登录
+2. 注册
+0. 退出
+请选择：请输入账号：请输入密码：登录成功，欢迎使用校园资源预约系统！
+学生资源查询菜单
+1. 查询可预约资源
+5. 按名称查询资源
+6. 按 ID 查询资源
+10. 提交预约申请
+11. 查询我的预约
+12. 取消我的预约
+0. 退出登录
+请选择：权限不足，仅管理员可以查询操作日志。
+学生资源查询菜单
+1. 查询可预约资源
+5. 按名称查询资源
+6. 按 ID 查询资源
+10. 提交预约申请
+11. 查询我的预约
+12. 取消我的预约
+0. 退出登录
+请选择：权限不足，仅管理员可以查询操作日志。
+学生资源查询菜单
+1. 查询可预约资源
+5. 按名称查询资源
+6. 按 ID 查询资源
+10. 提交预约申请
+11. 查询我的预约
+12. 取消我的预约
+0. 退出登录
+请选择：已退出登录。
+校园资源预约系统
+1. 登录
+2. 注册
+0. 退出
+请选择：已退出系统。
+
+stderr:
+(空)
+结果：9项检查，2条登录日志；查询不增日志，学生两次拒绝且未消费用户名输入，
+退出登录两次并退出系统；三业务文件SHA256前后相同。
+{
+  "exit": 0,
+  "assertions": 9,
+  "logs": 2,
+  "business_before": {
+    "user.txt": "07391323920714bef11223102e5d08c072cb0181b0ccc4f9b0d48164655a95f8",
+    "resource.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "reserve.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "business_after": {
+    "user.txt": "07391323920714bef11223102e5d08c072cb0181b0ccc4f9b0d48164655a95f8",
+    "resource.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "reserve.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}
+
+原始证据保留在项目临时目录，未提交任何辅助源码、编译产物、测试数据或截图。
+
+十四、暂存区验证和保留的用户内容
+
+得到用户对8个任务14原补丁的明确授权后，以审查过的完整补丁写入暂存区，未使用
+git add .，未按整个工作区提交。暂存路径恰为25个源码文件及本报告，共26文件。
+从实际Git index导出全部63个生产Java文件到独立staged-validation目录，逐文件文本
+与通过63+16完整回归及日志专项测试的审批候选一致；再以实际JDK8递归UTF-8编译，
+javac退出0，标准输出/标准错误均为空。git diff --cached --check退出0。
+该验证针对实际待提交内容，未依赖未暂存的SystemMain判断简化。
+
+15个非源码原有修改补丁逐字节与开始时保存的Git diff一致；SystemMain原用户
+if (cause != null)整理仍只在工作区，暂存内容采用HEAD的instanceof判断。
+其余原有未跟踪数据、操作指南、Word、IDE文件以及忽略目录没有纳入提交。
+完整运行证据及审查补丁暂留 .v42-verification-20261204/，为本轮唯一新建的临时根目录；
+没有删除原用户目录或文件，没有在相邻目录建立项目副本或工作树。

@@ -3,6 +3,7 @@ package service.impl;
 import java.time.LocalDateTime;
 
 import common.Result;
+import common.annotation.OperationLog;
 import dao.DaoFactory;
 import dao.UserDao;
 import entity.User;
@@ -30,6 +31,7 @@ public class UserServiceImpl extends AbstractService implements UserService {
     }
 
     @Override
+    @OperationLog("用户登录")
     public Result<User> login(String username, String password) {
         if (!isUsernameValid(username)) {
             throw new ParameterEmptyException("账号不能为空。");
@@ -48,6 +50,7 @@ public class UserServiceImpl extends AbstractService implements UserService {
     }
 
     @Override
+    @OperationLog("用户注册")
     public Result<User> register(String username, String password) {
         if (!isUsernameValid(username)) {
             throw new ParameterEmptyException("账号不能为空。");

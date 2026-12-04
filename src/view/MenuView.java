@@ -8,6 +8,9 @@ abstract class MenuView {
     private final User user;
     private final ResourceConsole resourses;
     private final ReserveConsole reserves;
+    private final StatisticsConsole statistics = new StatisticsConsole();
+    private final OperationLogConsole logs = new OperationLogConsole();
+
 
     MenuView(ConsoleInput input, User user,  ResourceConsole resourses, ReserveConsole reserves) {
         this.input = input;
@@ -27,8 +30,10 @@ abstract class MenuView {
                     System.out.println("已退出登录。");
                     return;
                 }
-                if (resourses.handleChoice(input, user, choice)
-                        && !reserves.handleChoice(input, user, choice)) {
+                if (!resourses.handleChoice(input, user, choice)
+                        && !reserves.handleChoice(input, user, choice)
+                        && !statistics.handleChoice(input, user, choice)
+                        && !logs.handleChoice(input, user, choice)) {
                     System.out.println("无效选项，请重新选择。");
                 }
             } catch (ConsoleInput.EndOfInputException e){

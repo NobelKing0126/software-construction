@@ -27,6 +27,12 @@ public final class ConsoleOutput {
             "8. 按记录 ID 审核预约",
             "9. 按条件查询预约",
             "13. 查看全部待审核预约",
+            "14. 资源使用统计",
+            "15. 热门资源排行",
+            "16. 用户预约统计",
+            "17. 预约状态汇总",
+            "18. 查看全部操作日志",
+            "19. 按用户名查询操作日志",
             "0. 退出登录",
             "请选择：");
     private static final String STUDENT_RESOURCE_MENU = String.join(System.lineSeparator(),
