@@ -11,10 +11,9 @@ import java.util.List;
 import java.util.UUID;
 
 import common.annotation.OperationLog;
+import common.util.ObjectReflectUtil;
 import dao.DaoFactory;
-import entity.CampusResource;
 import entity.OperationLogRecord;
-import entity.ReserveRecord;
 import entity.User;
 import service.UserService;
 
@@ -133,27 +132,8 @@ public final class LogAspect {
         return text.append(']').toString();
     }
 
-    // 只格式化当前核心业务使用的类型，不遍历 getter，不调用未知对象的 toString。
     private static String formatValue(Object value) {
-        if (value == null) {
-            return "null";
-        }
-        if (value instanceof Result<?>) {
-            Result<?> result = (Result<?>) value;
-            return "Result{success=" + result.isSuccess() + ", msg='" + result.getMsg()
-                    + "', data=" + formatValue(result.getData()) + '}';
-        }
-        if (value instanceof User) {
-            User user = (User) value;
-            return "User{username='" + user.getUsername() + "', password=***, role="
-                    + user.getRole() + ", registerTime=" + user.getRegisterTime() + '}';
-        }
-        if (value instanceof String || value instanceof Number || value instanceof Boolean
-                || value instanceof Enum<?> || value instanceof LocalDateTime
-                || value instanceof CampusResource || value instanceof ReserveRecord) {
-            return String.valueOf(value);
-        }
-        return "<" + value.getClass().getName() + ">";
+        return value == null ? "null" : ObjectReflectUtil.objectToString(value);
     }
 
     private static String stackTrace(Throwable error) {

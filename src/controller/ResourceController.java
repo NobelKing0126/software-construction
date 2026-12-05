@@ -4,6 +4,7 @@ import java.util.List;
 
 import common.PermissionDeniedException;
 import common.Result;
+import common.util.ObjectReflectUtil;
 import entity.CampusResource;
 import entity.User;
 import enums.ResourceStatus;
@@ -16,7 +17,7 @@ public final class ResourceController extends ControllerSupport {
 
     public Result<Void> requireAdminAccess(User user) {
         return check(() -> {
-            if (user == null || user.getRole() != UserRole.ADMIN) {
+            if (ObjectReflectUtil.isAllFieldNull(user) || user.getRole() != UserRole.ADMIN) {
                 throw new PermissionDeniedException("权限不足，仅管理员可以管理校园资源。");
             }
         });

@@ -1,0 +1,175 @@
+校园资源预约系统 V4.3 实验报告
+任务16：反射机制实现通用对象工具
+
+一、实际环境与版本基线
+
+固定工作目录：C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统。
+实际 java.exe：C:\Users\22614\AppData\Local\Programs\Temurin8\jdk8u504-b01\bin\java.exe。
+实际 javac.exe：C:\Users\22614\AppData\Local\Programs\Temurin8\jdk8u504-b01\bin\javac.exe。
+java -version：openjdk version "1.8.0_504"，Temurin build 1.8.0_504-b01，退出码0。
+javac -version：javac 1.8.0_504，退出码0。生产源码以 -encoding UTF-8 递归编译，
+Java进程指定 -Dfile.encoding=UTF-8。没有用新JDK的兼容目标替代JDK8。
+
+开始时分支 refactor/v3.3-layer-responsibilities，HEAD 为
+4d8315a7b325fbb5f089d9e6c826b2a3ca859bba，本地标签 v4.2，提交说明
+“V4.2: 完成任务15自定义注解自动日志与管理员查询”。开始时暂存区为空。
+开始时有16个已跟踪文件的未暂存改动，包括.vscode、旧报告、教学文档、UML三种
+文本/图文件、src/ui/console/SystemMain.java；另有根目录业务数据、Word、IDE配置、
+.v42-verification-20261204/等未跟踪文件，以及.idea、out等被忽略文件。
+这些文件在本轮均视为原有材料。开始前记录git状态及完整已暂存/未暂存补丁、文件
+SHA256，保存在本轮独立验证目录的preservation/。没有清理或覆盖原材料。
+本版本提交号见 Git 版本记录。
+
+二、任务书与本轮范围
+
+实际从“实践\项目任务列表.docx”提取任务15、16、17原文。任务16要求纯JDK反射的
+ObjectReflectUtil，三个public static方法，日志切面真实接入，参数对象空校验，
+原业务、日志、统计不退化。任务15已有运行时注解、实现方法定位、同步日志追加和
+管理员查询；任务17才引入线程池、异步日志/统计及并发加锁。
+本轮新增src/common/util/ObjectReflectUtil.java；仅修改src/common/LogAspect.java和
+src/controller/ResourceController.java；新增本报告。未增加菜单、业务DTO或第三方库，
+未改实体、Result、Service、DAO、文件格式、统计口径、UML/SVG/XMI。
+
+三、原调用链与实际接入
+
+原链路：Controller.execute/check -> ControllerSupport按接口声明参数类型取Method ->
+LogAspect定位同签名实现方法及注解 -> 反射调用Service一次 -> 原业务DAO ->
+LogAspect组装OperationLogRecord并同步append -> 原Result/异常返回Controller。
+ControllerSupport仍把BusinessException及DataAccessException转成中文Result.fail；
+void权限预检仍由check包装。LogAspect仍按准确签名识别登录/注册，用本次账号，
+遮蔽密码参数槽，收集已知密码并按长度顺序替换最终文本，负责日志元数据、异常
+堆栈和DAO调用。
+
+原LogAspect.formatValue对Result、User手工拼接，对CampusResource和ReserveRecord
+调用实体toString，对未知对象只输出类型。现在入参和Result结果的对象值均交给
+ObjectReflectUtil.objectToString，删掉上述硬编码实体分支。null参数仍由日志上下文
+显式写“null”，null属性写“null”，空字符串写“''”；顶层工具null仍返回任务书规定
+的空串。密码槽仍写password=***。operation_log.txt的八字段、UTF-8、反斜杠/分隔符/
+换行转义与null标记仍由FileOperationLogDao负责，工具没有重复进行文件层转义。
+
+四、三个工具方法的契约和实现
+
+objectToString(null)返回""。普通Bean按公开标准getXxx()或返回primitive boolean的
+isXxx()读属性；只接受无参、有返回值、实例、非合成/桥接的方法，排除getClass。
+同名get/is时优先isXxx，不重复输出；包括父类公开getter，属性名按字母序稳定输出。
+字符串和字符用单引号表示，null属性显示null；数字、布尔、枚举、JDK日期时间与UUID
+按值显示，避免展开JDK内部结构。User、CampusResource、ReserveRecord、
+OperationLogRecord、ResourceStatDTO、UserReserveStatDTO及Result均无需专门实体分支。
+Result的isSuccess、msg、data都会输出；当前Result<User>等嵌套Bean可读。
+只递归至四层，显式自引用以类型占位；不宣称支持任意深度对象图、集合序列化或JSON。
+任何名称为password（忽略大小写）的属性统一写***，不调用该getter。
+
+getter反射或调用失败时，若对象同时继承Object原生toString和hashCode，使用安全的
+默认toString；否则写不含属性值的“<类型: unreadable>”。这是对任务书“失败时
+默认toString”要求的安全取舍：覆盖的toString或hashCode可能输出密码/抛异常，
+不能未经检查写日志。格式化失败不会覆盖原业务结果，也不会被误记为业务方法异常。
+已知密码还经过LogAspect最终替换；Result、User、业务异常对象均未为脱敏而改写。
+未知对象内部没有暴露的凭据无法自动识别，不能据此宣称通用秘密扫描能力。
+
+copyProperties(source,targetCls)要求非null输入和公开无参目标构造。创建独立目标，
+读取源公开getter，按同名目标公开单参数、void返回setter赋值，支持继承的访问器；不直接改
+私有字段。优先准确参数类型，其次基本类型/对应包装类等价，其次仅当唯一兼容
+引用目标时赋值；重载兼容目标不唯一则跳过。类型不匹配、目标缺失、无setter、
+null传基本类型setter都跳过。兼容引用使用isAssignableFrom；不做字符串转换、
+数值缩窄、嵌套映射或深拷贝，引用对象为浅拷贝共享。source或targetCls为空抛
+固定IllegalArgumentException“复制对象和目标类型不能为空。”；不能构造目标时抛
+“无法创建目标对象。”；访问器执行或反射失败抛“对象属性复制失败。”；不附带底层
+可能含敏感信息的cause。普通不匹配属性正常跳过，不伪称构造失败也是成功复制。
+ResourceStatDTO的resourceId/resourceName与CampusResource的id/name并非同名，
+计数和比率来自预约聚合；因此生产统计没有自然复用收益，使用独立Bean验证拷贝。
+
+isAllFieldNull(null)返回true。从本类到父类读取实例字段，排除static与合成字段；
+存在任一非null字段即false，无参与字段即true。基本类型字段天然非null，0/false
+不会误判为空；空字符串、空集合也非null。访问失败抛无底层cause的固定
+IllegalStateException“无法检查对象字段。”，不将失败伪装为“全空”。
+接入ResourceController.requireAdminAccess原“user==null”的位置，后续
+user.getRole()!=ADMIN及原中文提示保留。当前User四个字段全是引用，全空对象的role
+必为空，原判断也拒绝；含ADMIN role但其他字段为空仍沿原角色规则通过。这证明
+目前该入口的权限、校验顺序和未到Service不记日志语义等价。
+
+五、真实测试与输入、输出
+
+所有验证辅助源码、编译产物、数据、进程命令/stdin/stdout/stderr/退出码在本轮新建
+.v43-verification-20261205/各独立场景目录；Java运行cwd均为相应测试目录，没有
+运行根目录业务数据。基线在改生产源码前冻结63份Java源码，使用原回归和任务14、
+任务15测试建立基线。基线摘要：旧业务回归63/63通过，任务14统计16/16通过，
+任务15日志专项和日志菜单退出0；96个子进程，总摘要四项退出码均0。
+本轮功能门禁先在JDK8编译成功、运行退出1，stderr为缺少ObjectReflectUtil的
+AssertionError/ClassNotFoundException；实现后64个生产Java源码递归编译退出0，
+stdout/stderr均空。后续独立契约测试输出“PASS contract checks=70”，退出0。
+
+契约输入包括六种现有实体/DTO、Result.success/fail及Result<User>，顶层null、
+中文、竖线、反斜杠、换行、null属性；静态/非getter/带参数/void/getClass排除，
+继承getter、boolean重名优先、字母序、自引用和失败getter；同名复制、父类属性、
+兼容引用、Integer到int、int到long跳过、null到基本类型、缺getter/setter、
+歧义重载及非标准流式setter跳过、源保持、独立目标、空输入、无公开构造、
+访问器异常；全null、static/no字段、基本类型、父类私有字段及SecurityManager
+拒绝反射权限。第一次权限拒绝测试因测试自身在安装SecurityManager后初始化lambda
+而得到BootstrapMethodError，改为匿名Runnable后退出0，生产代码未因此变更。
+
+安全与Controller测试：Task15Check通过真实Controller完成注册/重复注册、成功/
+失败登录、资源增改删、三条预约、审核通过/驳回、取消、冲突/重复/越权失败；
+输出“LOG_COUNT=22”“PASS integration checks=230”，原账号/方法/说明/异常判断保留。
+新增断言输出“CONTROLLER_REFLECTED_RESULTS=12 LOGS=22”“PASS controller checks=31”，
+确认真实结果包含Result{data=.../msg/success}、三个实体的反射格式和权限预检不造日志。
+另外独立切面场景输出“SECURITY_CALLS=7 LOGS=7”“PASS aspect checks=36”，
+覆盖接口Method与重载null实参、原Result引用、Result.fail、真实业务异常引用及仅
+执行一次；PasswordBean.getPassword未调用，覆盖的危险toString未调用；已知测试
+密码既不在文件，也不在展示记录，原Result消息/User密码/异常消息保持原值。
+新JVM重启输出“RESTART_COUNT=7”“PASS security-restart checks=11”，中文、竖线、
+反斜杠、换行摘要逐字相等。实际V4.2日志样本22条/19760字节先在新JVM加载，
+Controller再追加一条V4.3日志，输出“HISTORY_OLD_COUNT=22 NEW_COUNT=23
+OLD_BYTES=19760”“PASS history-append checks=29”；旧字节仍为新文件前缀；
+再在新JVM输出“RESTART_COUNT=23”“PASS history-restart checks=25”。上述五个
+安全场景javac及Java均退出0；stderr均空。
+
+原业务与持久化候选回归：生产源码编译退出0，旧回归63/63，任务14统计16/16，
+任务15专项（含22条日志、重启、注解、日志故障）及日志菜单测试均退出0，共96个
+进程，candidate/summary.json四项结果均0。任务15的损坏/同名目录/只读/独占
+日志文件场景仍返回原业务结果，日志查询明确不可用，文件原字节保留；无确认追加
+不进入内存。没有改旧测试预期。
+
+完整SystemMain四段控制台输入：注册alice、重复注册、错误/正确登录、admin新增与
+修改资源；alice提交三条预约；admin通过/驳回、试删PASS资源；alice取消PASS和
+PENDING、重复取消；admin删除资源并使用18/19查询日志。输入脚本、原始输出和
+每阶段业务文件快照在candidate-console2/full-console/。四进程均退出0、stderr空，
+最终日志24条，预约状态[CANCEL,REJECT,CANCEL]，resource.txt为空，保留审核信息，
+密码未出现在stdout、stderr或日志。首次额外脚本误将原提示写成“查询用户操作日志
+成功”；实际源码和输出为“按用户名查询操作日志成功”，修正新增脚本后四段通过；
+没有修改生产提示或旧测试。
+
+六、V4.2与V4.3差异和界限
+
+业务中文提示、角色/状态结果、文件字段和历史字节不变。新日志的params与resultInfo
+改为反射属性名、字母序、字符串单引号；Result<User>安全展开嵌套数据，password
+标记为***。比较业务时仅将UUID、当前时间、测试目录和明确允许的日志摘要格式
+作为预期差异，不因新日志文本而放宽业务判断。
+支持当前场景的最多四层Bean嵌套和明显自引用占位，不支持任意集合深层对象图、
+自定义JSON、循环引用全面跟踪、深拷贝、异步并发、物理断电恢复或任意未知秘密
+自动识别。本轮没有新增截图。所有运行证据来自本轮实际独立JVM；根目录原数据未动。
+
+七、实际待提交内容独立检查与未完成事项
+
+只将本轮三个源码文件精确加入Git index，暂存前后的旧暂存区均无用户内容。
+通过git show :路径从实际index导出全部64个生产Java源码到本轮独立目录，
+其中SystemMain使用HEAD版本，不依赖用户未提交的cause判断简化。实际JDK8再次以
+-encoding UTF-8编译64个生产源码，退出0、stdout/stderr均空；这次编译的输入是
+index而不是混有未提交改动的工作区。对这批类再运行工具契约70项，退出0；
+Controller/安全/历史追加及两次重启的五个进程均退出0、stderr空，输出分别为
+“PASS controller checks=31”“PASS aspect checks=36”
+“PASS security-restart checks=11”“PASS history-append checks=29”
+“PASS history-restart checks=25”。
+针对index完整再跑旧业务63/63、任务14统计16/16、任务15日志专项和菜单：96个
+子进程，四类汇总退出码都是0。index源码还完成完整SystemMain四段流程，四进程
+退出0、stderr空、日志24条、预约状态[CANCEL,REJECT,CANCEL]、密码无泄漏。
+开始时可访问的8338个原有文件（排除本轮修改的两个源码文件）在结束前SHA256
+逐一复核，changed=[]、missing=[]；原有out/regression下7个无权限目录在开始
+时即无法枚举，未触碰或宣称验证其内容。原始用户SystemMain差异及其他已跟踪、
+未跟踪、忽略文件未纳入index。Git index完整diff核对后仅包括本轮三个源码及
+本报告；git diff --cached --check无错误。
+
+未实现任务17异步/并发功能，未模拟真实磁盘满或物理断电；这些不在任务16范围。
+日志安全降级对覆盖toString/hashCode的对象选择不含值的占位，详见第四节。
+本轮验证目录保留在项目内供复核，未提交；原.v42-verification-20261204/及其他
+用户内容继续保留。本轮不推送远端、不打v4.3标签。源码与报告同次提交，
+本版本提交号见Git版本记录。
