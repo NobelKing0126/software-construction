@@ -67,39 +67,43 @@ public class FileOperationLogDao implements OperationLogDao {
 
     @Override
     public void append(OperationLogRecord record) {
-        ensureAvailable();
-        String line;
-        try {
-            validateRecord(record);
-            for (OperationLogRecord item : items) {
-                if (item.getLogId().equals(record.getLogId())) {
-                    throw new IllegalArgumentException("操作日志编号重复。");
+        synchronized (items) {
+            ensureAvailable();
+            String line;
+            try {
+                validateRecord(record);
+                for (OperationLogRecord item : items) {
+                    if (item.getLogId().equals(record.getLogId())) {
+                        throw new IllegalArgumentException("操作日志编号重复。");
+                    }
                 }
+                line = formatRecord(record);
+            } catch (IllegalArgumentException e) {
+                throw new DataAccessException("操作日志记录格式错误，未写入日志。", e);
             }
-            line = formatRecord(record);
-        } catch (IllegalArgumentException e) {
-            throw new DataAccessException("操作日志记录格式错误，未写入日志。", e);
-        }
-        try (BufferedWriter writer = Files.newBufferedWriter(Paths.get(FILE_NAME),
-                StandardCharsets.UTF_8, StandardOpenOption.APPEND)) {
-            if (needsLineBreak) {
+            try (BufferedWriter writer = Files.newBufferedWriter(Paths.get(FILE_NAME),
+                    StandardCharsets.UTF_8, StandardOpenOption.APPEND)) {
+                if (needsLineBreak) {
+                    writer.newLine();
+                }
+                writer.write(line);
                 writer.newLine();
+            } catch (IOException | RuntimeException e) {
+                unavailable = new DataAccessException("操作日志追加失败，日志功能暂不可用，请管理员检查 operation_log.txt。", e);
+                throw unavailable;
             }
-            writer.write(line);
-            writer.newLine();
-        } catch (IOException | RuntimeException e) {
-            unavailable = new DataAccessException("操作日志追加失败，日志功能暂不可用，请管理员检查 operation_log.txt。", e);
-            throw unavailable;
+            // close 失败也不能发布到内存；普通追加不提供断电时的事务保证。
+            items.add(record);
+            needsLineBreak = false;
         }
-        // close 失败也不能发布到内存；普通追加不提供断电时的事务保证。
-        items.add(record);
-        needsLineBreak = false;
     }
 
     @Override
     public List<OperationLogRecord> findAll() {
-        ensureAvailable();
-        return new ArrayList<OperationLogRecord>(items);
+        synchronized (items) {
+            ensureAvailable();
+            return new ArrayList<OperationLogRecord>(items);
+        }
     }
 
     private void ensureAvailable() {

@@ -58,19 +58,21 @@ public class UserServiceImpl extends AbstractService implements UserService {
         if (!isPasswordValid(password)) {
             throw new ParameterEmptyException("密码不能为空且长度不能少于" + MIN_PASSWORD_LENGTH + "位。");
         }
-        if (users.findByUsername(username) != null) {
-            throw new UserAlreadyExistsException("账号已存在，注册失败。");
-        }
+        synchronized (users) {
+            if (users.findByUsername(username) != null) {
+                throw new UserAlreadyExistsException("账号已存在，注册失败。");
+            }
 
-        User user = new User(username, password, UserRole.STUDENT, LocalDateTime.now());
-        users.add(user);
-        try {
-            users.save();
-        } catch (DataAccessException e) {
-            users.remove(user);
-            throw e;
+            User user = new User(username, password, UserRole.STUDENT, LocalDateTime.now());
+            users.add(user);
+            try {
+                users.save();
+            } catch (DataAccessException e) {
+                users.remove(user);
+                throw e;
+            }
+            return Result.success("注册成功。", user);
         }
-        return Result.success("注册成功。", user);
     }
 
     @Override

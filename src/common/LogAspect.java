@@ -9,17 +9,19 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import common.annotation.OperationLog;
 import common.util.ObjectReflectUtil;
+import common.util.ThreadPoolUtil;
 import dao.DaoFactory;
 import entity.OperationLogRecord;
 import entity.User;
 import service.UserService;
 
-// Synchronous logging. Compiled and verified with Temurin JDK 8 (1.8.0_504).
+// Asynchronous logging. Target runtime: Temurin JDK 8 (1.8.0_504).
 public final class LogAspect {
-    private static boolean failureReported;
+    private static final AtomicBoolean failureReported = new AtomicBoolean();
 
     private LogAspect() {
     }
@@ -59,19 +61,30 @@ public final class LogAspect {
             if (username == null || username.trim().isEmpty()) {
                 username = "未登录";
             }
-            OperationLogRecord record = new OperationLogRecord(UUID.randomUUID().toString(),
+            final OperationLogRecord record = new OperationLogRecord(UUID.randomUUID().toString(),
                     redact(username, secrets), time,
                     target.getClass().getName() + "." + method.getName(), annotation.value(),
                     redact(formatParams(args, authentication), secrets),
                     error == null ? redact(formatValue(result), secrets) : "未返回（抛出异常）",
                     error == null ? "" : redact(stackTrace(error), secrets));
-            DaoFactory.getOperationLogDao().append(record);
+            if (!ThreadPoolUtil.submit(() -> {
+                try {
+                    DaoFactory.getOperationLogDao().append(record);
+                } catch (RuntimeException e) {
+                    reportFailure();
+                }
+            })) {
+                reportFailure();
+            }
         } catch (RuntimeException e) {
             // 日志格式化/持久化失败不得触发业务重试，也不得覆盖返回值或原异常。
-            if (!failureReported) {
-                System.err.println("操作日志记录失败，业务执行结果不受影响；请管理员检查 operation_log.txt。");
-                failureReported = true;
-            }
+            reportFailure();
+        }
+    }
+
+    private static void reportFailure() {
+        if (failureReported.compareAndSet(false, true)) {
+            System.err.println("操作日志记录失败，业务执行结果不受影响；请管理员检查 operation_log.txt。");
         }
     }
 

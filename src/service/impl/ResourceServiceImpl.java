@@ -13,6 +13,7 @@ import dao.ResourceDao;
 import entity.CampusResource;
 import entity.User;
 import enums.ResourceStatus;
+import enums.ReserveStatus;
 import enums.UserRole;
 import common.BusinessException;
 import common.DataAccessException;
@@ -27,6 +28,7 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
 
     private final ResourceDao resources;
     private final ReserveRecordDao records;
+    // 与预约 Service 共用 resources 监视器；先取它，再进入各 DAO 的 items 锁。
 
     private ResourceServiceImpl() {
         this.resources = DaoFactory.getResourceDao();
@@ -46,32 +48,38 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
             throw new ParameterEmptyException("资源名称不能为空。");
         }
 
-        String id = generateResourceId();
-        CampusResource resource = new CampusResource(id, name, type, ResourceStatus.AVAILABLE, location,
-                description);
-        resources.add(resource);
-        try {
-            resources.save();
-        } catch (DataAccessException e) {
-            resources.remove(resource);
-            throw e;
+        synchronized (resources) {
+            String id = generateResourceId();
+            CampusResource resource = new CampusResource(id, name, type, ResourceStatus.AVAILABLE, location,
+                    description);
+            resources.add(resource);
+            try {
+                resources.save();
+            } catch (DataAccessException e) {
+                resources.remove(resource);
+                throw e;
+            }
+            return Result.success("资源新增成功，资源 ID：" + id, resource);
         }
-        return Result.success("资源新增成功，资源 ID：" + id, resource);
     }
 
     @Override
     public Result<List<CampusResource>> queryAllResources(User user) {
         ensureAdmin(user);
-        return collectResourceQuery(resources.findAll().stream(),
-                "查询全部资源成功。", "当前没有校园资源。");
+        synchronized (resources) {
+            return collectResourceQuery(resources.findAll().stream(),
+                    "查询全部资源成功。", "当前没有校园资源。");
+        }
     }
 
     @Override
     public Result<List<CampusResource>> queryAvailableResources(User user) {
         requireRole(user, "只有学生可以查询可预约资源。", UserRole.STUDENT);
-        return collectResourceQuery(resources.findAll().stream()
-                .filter(resource -> resource.getStatus() == ResourceStatus.AVAILABLE),
-                "查询可预约资源成功。", "当前没有可预约资源。");
+        synchronized (resources) {
+            return collectResourceQuery(resources.findAll().stream()
+                    .filter(resource -> resource.getStatus() == ResourceStatus.AVAILABLE),
+                    "查询可预约资源成功。", "当前没有可预约资源。");
+        }
     }
 
     @Override
@@ -81,27 +89,33 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
         if (keyword == null || keyword.isEmpty()) {
             throw new ParameterEmptyException("资源名称关键词不能为空。");
         }
-        return collectResourceQuery(resources.findAll().stream()
-                .filter(resource -> admin || resource.getStatus() == ResourceStatus.AVAILABLE)
-                .filter(resource -> resource.getName().contains(keyword)),
-                "按名称查询资源成功。", "未找到匹配的资源。");
+        synchronized (resources) {
+            return collectResourceQuery(resources.findAll().stream()
+                    .filter(resource -> admin || resource.getStatus() == ResourceStatus.AVAILABLE)
+                    .filter(resource -> resource.getName().contains(keyword)),
+                    "按名称查询资源成功。", "未找到匹配的资源。");
+        }
     }
 
     @Override
     public Result<CampusResource> queryResourceById(User user, String id) {
         requireRole(user, "当前账号角色无资源操作权限。", UserRole.ADMIN, UserRole.STUDENT);
-        CampusResource resource = resources.findById(id);
-        if (resource == null || user.getRole() == UserRole.STUDENT
-                && resource.getStatus() != ResourceStatus.AVAILABLE) {
-            return Result.fail("未找到该 ID 对应的资源。");
+        synchronized (resources) {
+            CampusResource resource = resources.findById(id);
+            if (resource == null || user.getRole() == UserRole.STUDENT
+                    && resource.getStatus() != ResourceStatus.AVAILABLE) {
+                return Result.fail("未找到该 ID 对应的资源。");
+            }
+            return Result.success("查询资源成功。", resource);
         }
-        return Result.success("查询资源成功。", resource);
     }
 
     @Override
     public void requireResourceForModification(User user, String id) {
         ensureAdmin(user);
-        requireResource(id, "资源不存在，无法修改。");
+        synchronized (resources) {
+            requireResource(id, "资源不存在，无法修改。");
+        }
     }
 
     @Override
@@ -109,47 +123,55 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
     public Result<CampusResource> modifyResource(User user, String id, String name,
             String type, String location, ResourceStatus status) {
         ensureAdmin(user);
-        CampusResource resource = requireResource(id, "资源不存在，无法修改。");
-        if (name == null || name.isEmpty()) {
-            throw new ParameterEmptyException("资源名称不能为空。");
-        }
-        if (status == null) {
-            throw new InvalidResourceStatusException("资源状态不能为空。");
-        }
-        if (status != ResourceStatus.OCCUPIED && records.existsPassedByResourceId(id)) {
-            throw new BusinessException("资源存在已通过预约，状态必须保持 OCCUPIED。");
-        }
+        synchronized (resources) {
+            CampusResource resource = requireResource(id, "资源不存在，无法修改。");
+            if (name == null || name.isEmpty()) {
+                throw new ParameterEmptyException("资源名称不能为空。");
+            }
+            if (status == null) {
+                throw new InvalidResourceStatusException("资源状态不能为空。");
+            }
+            if (status != ResourceStatus.OCCUPIED && records.existsPassedByResourceId(id)) {
+                throw new BusinessException("资源存在已通过预约，状态必须保持 OCCUPIED。");
+            }
 
-        String oldName = resource.getName();
-        String oldType = resource.getType();
-        String oldLocation = resource.getLocation();
-        ResourceStatus oldStatus = resource.getStatus();
-        resource.setName(name);
-        resource.setType(type);
-        resource.setLocation(location);
-        resource.setStatus(status);
-        try {
-            resources.save();
-        } catch (DataAccessException e) {
-            resource.setName(oldName);
-            resource.setType(oldType);
-            resource.setLocation(oldLocation);
-            resource.setStatus(oldStatus);
-            throw e;
+            String oldName = resource.getName();
+            String oldType = resource.getType();
+            String oldLocation = resource.getLocation();
+            ResourceStatus oldStatus = resource.getStatus();
+            resource.setName(name);
+            resource.setType(type);
+            resource.setLocation(location);
+            resource.setStatus(status);
+            try {
+                resources.save();
+            } catch (DataAccessException e) {
+                resource.setName(oldName);
+                resource.setType(oldType);
+                resource.setLocation(oldLocation);
+                resource.setStatus(oldStatus);
+                throw e;
+            }
+            return Result.success("资源修改成功。", resource);
         }
-        return Result.success("资源修改成功。", resource);
     }
 
     @Override
     @OperationLog("删除校园资源")
     public Result<Void> deleteResource(User user, String id) {
         ensureAdmin(user);
-        CampusResource resource = requireResource(id, "资源不存在，无法删除。");
-        if (records.existsPassedByResourceId(id)) {
-            throw new BusinessException("存在已通过预约，不能删除资源。");
+        synchronized (resources) {
+            CampusResource resource = requireResource(id, "资源不存在，无法删除。");
+            if (records.existsPassedByResourceId(id)) {
+                throw new BusinessException("存在已通过预约，不能删除资源。");
+            }
+            if (records.findAll().stream().anyMatch(record -> id.equals(record.getResourceId())
+                    && record.getStatus() == ReserveStatus.PENDING)) {
+                throw new BusinessException("存在待审核预约，不能删除资源。");
+            }
+            resources.removeAndSave(resource);
+            return Result.success("资源删除成功。");
         }
-        resources.removeAndSave(resource);
-        return Result.success("资源删除成功。");
     }
 
     private Result<List<CampusResource>> collectResourceQuery(

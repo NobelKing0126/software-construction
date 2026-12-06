@@ -56,7 +56,9 @@ public class FileReserveRecordDao extends AbstractFileDao<ReserveRecord> impleme
 
     @Override
     public List<ReserveRecord> findAll() {
-        return new ArrayList<ReserveRecord>(items);
+        synchronized (items) {
+            return new ArrayList<ReserveRecord>(items);
+        }
     }
 
     @Override
@@ -66,7 +68,9 @@ public class FileReserveRecordDao extends AbstractFileDao<ReserveRecord> impleme
 
     @Override
     public void remove(ReserveRecord record) {
-        items.remove(record);
+        synchronized (items) {
+            items.remove(record);
+        }
     }
 
     @Override

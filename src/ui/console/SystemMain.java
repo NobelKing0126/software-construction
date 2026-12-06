@@ -1,6 +1,7 @@
 package ui.console;
 
 import common.DataAccessException;
+import common.util.ThreadPoolUtil;
 import dao.DaoFactory;
 import view.ConsoleOutput;
 import view.MainView;
@@ -11,11 +12,15 @@ public class SystemMain {
     }
 
     private static void startApplication() {
-        if (!initializeData()) {
-            return;
+        try {
+            if (!initializeData()) {
+                return;
+            }
+            initializeOperationLogs();
+            new MainView().start();
+        } finally {
+            ThreadPoolUtil.shutdown();
         }
-        initializeOperationLogs();
-        new MainView().start();
     }
 
     private static void initializeOperationLogs() {

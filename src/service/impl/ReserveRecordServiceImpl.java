@@ -41,6 +41,7 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
 
     private final ReserveRecordDao records;
     private final ResourceDao resources;
+    // 跨 reserve/resource 文件的校验、保存和失败补偿共享同一外层锁。
 
     private ReserveRecordServiceImpl() {
         this.records = DaoFactory.getReserveRecordDao();
@@ -66,52 +67,62 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     public Result<ReserveRecord> submitReserve(User user, String resourceId,
             LocalDateTime start, LocalDateTime end, String remark) {
         ensureStudent(user);
-        validateSubmission(resourceId, start, end);
+        synchronized (resources) {
+            validateSubmission(resourceId, start, end);
 
-        String recordId = generateReserveId();
-        ReserveRecord record = new ReserveRecord(recordId, resourceId, user.getUsername(),
-                LocalDateTime.now(), start, end, ReserveStatus.PENDING, remark);
-        addAndSaveReserve(record);
-        return Result.success("预约申请提交成功，记录 ID：" + recordId, record);
+            String recordId = generateReserveId();
+            ReserveRecord record = new ReserveRecord(recordId, resourceId, user.getUsername(),
+                    LocalDateTime.now(), start, end, ReserveStatus.PENDING, remark);
+            addAndSaveReserve(record);
+            return Result.success("预约申请提交成功，记录 ID：" + recordId, record);
+        }
     }
 
     @Override
     public Result<List<ReserveRecord>> queryMyReserves(User user) {
         ensureStudent(user);
-        return collectQuery(records.findAll().stream()
-                .filter(record -> user.getUsername().equals(record.getApplicantUsername())),
-                "查询我的预约成功。", "当前没有预约记录。");
+        synchronized (resources) {
+            return collectQuery(records.findAll().stream()
+                    .filter(record -> user.getUsername().equals(record.getApplicantUsername())),
+                    "查询我的预约成功。", "当前没有预约记录。");
+        }
     }
 
     @Override
     @OperationLog("取消预约")
     public Result<ReserveRecord> cancelReserve(User user, String recordId) {
         ensureStudent(user);
-        ReserveRecord record = Optional.ofNullable(records.findById(recordId))
-                .orElseThrow(() -> new BusinessException("预约记录不存在，无法取消。"));
-        if (!user.getUsername().equals(record.getApplicantUsername())) {
-            throw new PermissionDeniedException("只能取消本人的预约。");
-        }
-        requireTransition(record.getStatus(), ReserveStatus.CANCEL);
+        synchronized (resources) {
+            ReserveRecord record = Optional.ofNullable(records.findById(recordId))
+                    .orElseThrow(() -> new BusinessException("预约记录不存在，无法取消。"));
+            if (!user.getUsername().equals(record.getApplicantUsername())) {
+                throw new PermissionDeniedException("只能取消本人的预约。");
+            }
+            requireTransition(record.getStatus(), ReserveStatus.CANCEL);
 
-        CampusResource resource = findResourceToRelease(record);
-        updateReserveStatus(record, ReserveStatus.CANCEL, resource, ResourceStatus.AVAILABLE, null);
-        return Result.success("预约取消成功。", record);
+            CampusResource resource = findResourceToRelease(record);
+            updateReserveStatus(record, ReserveStatus.CANCEL, resource, ResourceStatus.AVAILABLE, null);
+            return Result.success("预约取消成功。", record);
+        }
     }
 
     @Override
     public Result<List<ReserveRecord>> queryAllReserves(User user) {
         ensureAdmin(user);
-        return collectQuery(records.findAll().stream(),
-                "查询全部预约成功。", "当前没有预约记录。");
+        synchronized (resources) {
+            return collectQuery(records.findAll().stream(),
+                    "查询全部预约成功。", "当前没有预约记录。");
+        }
     }
 
     @Override
     public Result<List<ReserveRecord>> queryPendingReserves(User user) {
         requireAdminReserveAccess(user);
-        return collectQuery(records.findAll().stream()
-                .filter(record -> record.getStatus() == ReserveStatus.PENDING),
-                "查询待审核预约成功。", "当前没有待审核预约。");
+        synchronized (resources) {
+            return collectQuery(records.findAll().stream()
+                    .filter(record -> record.getStatus() == ReserveStatus.PENDING),
+                    "查询待审核预约成功。", "当前没有待审核预约。");
+        }
     }
 
     @Override
@@ -119,65 +130,71 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     public Result<ReserveRecord> auditReserve(User user, String recordId, AuditDecision decision,
             String rejectReason) {
         ensureAdmin(user);
-        ReserveRecord record = Optional.ofNullable(records.findById(recordId))
-                .orElseThrow(() -> new BusinessException("预约记录不存在，无法审核。"));
-        if (decision == null) {
-            throw new BusinessException("审核决定不能为空。");
-        }
-        ReserveStatus nextStatus = decision == AuditDecision.REJECT ? ReserveStatus.REJECT : ReserveStatus.PASS;
-        requireTransition(record.getStatus(), nextStatus);
-        if (decision == AuditDecision.REJECT) {
-            if (rejectReason == null || rejectReason.trim().isEmpty()) {
-                throw new ParameterEmptyException("驳回原因不能为空。");
+        synchronized (resources) {
+            ReserveRecord record = Optional.ofNullable(records.findById(recordId))
+                    .orElseThrow(() -> new BusinessException("预约记录不存在，无法审核。"));
+            if (decision == null) {
+                throw new BusinessException("审核决定不能为空。");
             }
-            updateReserveStatus(record, ReserveStatus.REJECT, null, null, rejectReason);
-            return Result.success("预约审核驳回。", record);
-        }
+            ReserveStatus nextStatus = decision == AuditDecision.REJECT ? ReserveStatus.REJECT : ReserveStatus.PASS;
+            requireTransition(record.getStatus(), nextStatus);
+            if (decision == AuditDecision.REJECT) {
+                if (rejectReason == null || rejectReason.trim().isEmpty()) {
+                    throw new ParameterEmptyException("驳回原因不能为空。");
+                }
+                updateReserveStatus(record, ReserveStatus.REJECT, null, null, rejectReason);
+                return Result.success("预约审核驳回。", record);
+            }
 
-        CampusResource resource = requireApprovableResource(record);
-        updateReserveStatus(record, ReserveStatus.PASS, resource, ResourceStatus.OCCUPIED, "");
-        return Result.success("预约审核通过。", record);
+            CampusResource resource = requireApprovableResource(record);
+            updateReserveStatus(record, ReserveStatus.PASS, resource, ResourceStatus.OCCUPIED, "");
+            return Result.success("预约审核通过。", record);
+        }
     }
 
     @Override
     public Result<List<ReserveRecord>> queryReserves(User user, ReserveQueryField field, String value) {
         ensureAdmin(user);
-        if (value == null || value.isEmpty()) {
-            throw new ParameterEmptyException("预约查询值不能为空。");
+        synchronized (resources) {
+            if (value == null || value.isEmpty()) {
+                throw new ParameterEmptyException("预约查询值不能为空。");
+            }
+            if (field == null) {
+                throw new BusinessException("预约查询条件不能为空。");
+            }
+            Stream<ReserveRecord> matched = records.findAll().stream();
+            switch (field) {
+                case RESOURCE_ID:
+                    matched = matched.filter(record -> value.equals(record.getResourceId()));
+                    break;
+                case APPLICANT:
+                    matched = matched.filter(record -> value.equals(record.getApplicantUsername()));
+                    break;
+                case STATUS:
+                    ReserveStatus status;
+                    try {
+                        status = ReserveStatus.valueOf(value);
+                    } catch (IllegalArgumentException e) {
+                        throw new BusinessException("预约状态无效，请输入 PENDING、PASS、REJECT 或 CANCEL。");
+                    }
+                    matched = matched.filter(record -> status == record.getStatus());
+                    break;
+                default:
+                    throw new BusinessException("预约查询条件无效。");
+            }
+            return collectQuery(matched, "预约查询成功。", "未找到匹配的预约记录。");
         }
-        if (field == null) {
-            throw new BusinessException("预约查询条件不能为空。");
-        }
-        Stream<ReserveRecord> matched = records.findAll().stream();
-        switch (field) {
-            case RESOURCE_ID:
-                matched = matched.filter(record -> value.equals(record.getResourceId()));
-                break;
-            case APPLICANT:
-                matched = matched.filter(record -> value.equals(record.getApplicantUsername()));
-                break;
-            case STATUS:
-                ReserveStatus status;
-                try {
-                    status = ReserveStatus.valueOf(value);
-                } catch (IllegalArgumentException e) {
-                    throw new BusinessException("预约状态无效，请输入 PENDING、PASS、REJECT 或 CANCEL。");
-                }
-                matched = matched.filter(record -> status == record.getStatus());
-                break;
-            default:
-                throw new BusinessException("预约查询条件无效。");
-        }
-        return collectQuery(matched, "预约查询成功。", "未找到匹配的预约记录。");
     }
 
     @Override
     public Result<List<ResourceStatDTO>> queryResourceStats(User user) {
         requireAdminReserveAccess(user);
-        List<ResourceStatDTO> statistics = buildResourceStats().stream()
-                .sorted(Comparator.comparing(ResourceStatDTO::getResourceId))
-                .collect(Collectors.toList());
-        return Result.success(statistics.isEmpty() ? "当前没有预约记录。" : "资源使用统计成功。", statistics);
+        synchronized (resources) {
+            List<ResourceStatDTO> statistics = buildResourceStats().stream()
+                    .sorted(Comparator.comparing(ResourceStatDTO::getResourceId))
+                    .collect(Collectors.toList());
+            return Result.success(statistics.isEmpty() ? "当前没有预约记录。" : "资源使用统计成功。", statistics);
+        }
     }
 
     @Override
@@ -186,43 +203,49 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
         if (topN <= 0) {
             throw new BusinessException("TopN 必须为正整数。");
         }
-        List<ResourceStatDTO> statistics = buildResourceStats().stream()
-                .sorted(Comparator.comparingLong(ResourceStatDTO::getPassCount).reversed()
-                        .thenComparing(ResourceStatDTO::getResourceId))
-                .limit(topN)
-                .collect(Collectors.toList());
-        return Result.success(statistics.isEmpty() ? "当前没有预约记录。" : "热门资源排行查询成功。", statistics);
+        synchronized (resources) {
+            List<ResourceStatDTO> statistics = buildResourceStats().stream()
+                    .sorted(Comparator.comparingLong(ResourceStatDTO::getPassCount).reversed()
+                            .thenComparing(ResourceStatDTO::getResourceId))
+                    .limit(topN)
+                    .collect(Collectors.toList());
+            return Result.success(statistics.isEmpty() ? "当前没有预约记录。" : "热门资源排行查询成功。", statistics);
+        }
     }
 
     @Override
     public Result<List<UserReserveStatDTO>> queryUserStats(User user) {
         requireAdminReserveAccess(user);
-        Map<String, List<ReserveRecord>> grouped = records.findAll().stream()
-                .collect(Collectors.groupingBy(ReserveRecord::getApplicantUsername));
-        List<UserReserveStatDTO> statistics = grouped.entrySet().stream()
-                .map(entry -> {
-                    Map<ReserveStatus, Long> counts = countByStatus(entry.getValue());
-                    UserReserveStatDTO dto = new UserReserveStatDTO();
-                    dto.setApplicantUsername(entry.getKey());
-                    dto.setTotalApplyCount(entry.getValue().size());
-                    dto.setPassCount(counts.getOrDefault(ReserveStatus.PASS, 0L));
-                    dto.setRejectCount(counts.getOrDefault(ReserveStatus.REJECT, 0L));
-                    return dto;
-                })
-                .sorted(Comparator.comparing(UserReserveStatDTO::getApplicantUsername))
-                .collect(Collectors.toList());
-        return Result.success(statistics.isEmpty() ? "当前没有预约记录。" : "用户预约统计成功。", statistics);
+        synchronized (resources) {
+            Map<String, List<ReserveRecord>> grouped = records.findAll().stream()
+                    .collect(Collectors.groupingBy(ReserveRecord::getApplicantUsername));
+            List<UserReserveStatDTO> statistics = grouped.entrySet().stream()
+                    .map(entry -> {
+                        Map<ReserveStatus, Long> counts = countByStatus(entry.getValue());
+                        UserReserveStatDTO dto = new UserReserveStatDTO();
+                        dto.setApplicantUsername(entry.getKey());
+                        dto.setTotalApplyCount(entry.getValue().size());
+                        dto.setPassCount(counts.getOrDefault(ReserveStatus.PASS, 0L));
+                        dto.setRejectCount(counts.getOrDefault(ReserveStatus.REJECT, 0L));
+                        return dto;
+                    })
+                    .sorted(Comparator.comparing(UserReserveStatDTO::getApplicantUsername))
+                    .collect(Collectors.toList());
+            return Result.success(statistics.isEmpty() ? "当前没有预约记录。" : "用户预约统计成功。", statistics);
+        }
     }
 
     @Override
     public Result<Map<ReserveStatus, Long>> queryStatusSummary(User user) {
         requireAdminReserveAccess(user);
-        Map<ReserveStatus, Long> counts = countByStatus(records.findAll());
-        Map<ReserveStatus, Long> summary = Arrays.stream(ReserveStatus.values())
-                .collect(Collectors.toMap(status -> status,
-                        status -> counts.getOrDefault(status, 0L),
-                        (left, right) -> left, LinkedHashMap::new));
-        return Result.success("预约状态汇总成功。", summary);
+        synchronized (resources) {
+            Map<ReserveStatus, Long> counts = countByStatus(records.findAll());
+            Map<ReserveStatus, Long> summary = Arrays.stream(ReserveStatus.values())
+                    .collect(Collectors.toMap(status -> status,
+                            status -> counts.getOrDefault(status, 0L),
+                            (left, right) -> left, LinkedHashMap::new));
+            return Result.success("预约状态汇总成功。", summary);
+        }
     }
 
     private List<ResourceStatDTO> buildResourceStats() {

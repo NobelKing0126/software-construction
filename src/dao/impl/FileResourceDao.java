@@ -38,7 +38,9 @@ public class FileResourceDao extends AbstractFileDao<CampusResource> implements 
 
     @Override
     public List<CampusResource> findAll() {
-        return new ArrayList<CampusResource>(items);
+        synchronized (items) {
+            return new ArrayList<CampusResource>(items);
+        }
     }
 
     @Override
@@ -48,14 +50,18 @@ public class FileResourceDao extends AbstractFileDao<CampusResource> implements 
 
     @Override
     public void remove(CampusResource resource) {
-        items.remove(resource);
+        synchronized (items) {
+            items.remove(resource);
+        }
     }
 
     @Override
     public void removeAndSave(CampusResource resource) {
-        List<CampusResource> remaining = new ArrayList<CampusResource>(items);
-        remaining.remove(resource);
-        saveItems(remaining);
-        items.remove(resource);
+        synchronized (items) {
+            List<CampusResource> remaining = new ArrayList<CampusResource>(items);
+            remaining.remove(resource);
+            saveItems(remaining);
+            items.remove(resource);
+        }
     }
 }

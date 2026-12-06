@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import common.ParameterEmptyException;
 import common.Result;
+import common.util.ThreadPoolUtil;
 import dao.DaoFactory;
 import dao.OperationLogDao;
 import entity.OperationLogRecord;
@@ -35,6 +36,9 @@ public final class OperationLogServiceImpl extends AbstractService implements Op
     @Override
     public Result<List<OperationLogRecord>> queryAllLogs(User user) {
         requireAdminAccess(user);
+        if (!ThreadPoolUtil.awaitIdle()) {
+            return Result.fail("操作日志尚未写入完成，请稍后重试。");
+        }
         return collectQuery(logs.findAll().stream()
                 .sorted(Comparator.comparing(OperationLogRecord::getOperateTime).reversed()),
                 "查询全部操作日志成功。", "当前没有操作日志。");
@@ -43,6 +47,9 @@ public final class OperationLogServiceImpl extends AbstractService implements Op
     @Override
     public Result<List<OperationLogRecord>> queryLogsByUsername(User user, String username) {
         requireAdminAccess(user);
+        if (!ThreadPoolUtil.awaitIdle()) {
+            return Result.fail("操作日志尚未写入完成，请稍后重试。");
+        }
         String queryUsername = Optional.ofNullable(username)
                 .filter(value -> !value.trim().isEmpty())
                 .orElseThrow(() -> new ParameterEmptyException("查询用户名不能为空。"));

@@ -29,12 +29,16 @@ public abstract class AbstractFileDao<T> implements BaseDao<T> {
 
     @Override
     public void add(T item) {
-        items.add(item);
+        synchronized (items) {
+            items.add(item);
+        }
     }
 
     @Override
     public void save() {
-        saveItems(items);
+        synchronized (items) {
+            saveItems(items);
+        }
     }
 
     protected void saveItems(List<T> savedItems) {
@@ -55,11 +59,13 @@ public abstract class AbstractFileDao<T> implements BaseDao<T> {
     }
 
     protected T findFirst(Predicate<T> predicate) {
-        for (T item : items) {
-            if (predicate.test(item)) {
-                return item;
+        synchronized (items) {
+            for (T item : items) {
+                if (predicate.test(item)) {
+                    return item;
+                }
             }
+            return null;
         }
-        return null;
     }
 }

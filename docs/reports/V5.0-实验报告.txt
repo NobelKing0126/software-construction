@@ -1,0 +1,129 @@
+校园资源预约系统 V5.0 实验报告
+任务17：线程池异步任务与并发安全优化
+
+一、环境、基线与范围
+固定工作目录：C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统。
+实际 java.exe：C:\Users\22614\AppData\Local\Programs\Temurin8\jdk8u504-b01\bin\java.exe。
+实际 javac.exe：C:\Users\22614\AppData\Local\Programs\Temurin8\jdk8u504-b01\bin\javac.exe。
+java -version：openjdk version "1.8.0_504"，Temurin build 1.8.0_504-b01；
+javac -version：javac 1.8.0_504；两项退出码均为0。全部生产Java源码用该javac
+递归编译并显式指定 -encoding UTF-8；Java运行指定 -Dfile.encoding=UTF-8。
+
+起点为 refactor/v3.3-layer-responsibilities 分支，HEAD
+a70323cfb8b897fb3104673e592a39974b5e98e3，本地标签 v4.3；开始时暂存区空。
+起点已有16个已跟踪文件的未提交改动以及未跟踪的旧验证目录、教学材料、根目录
+业务数据和Word/IDE文件。SystemMain.java有用户未提交的 if (cause != null) 修改。
+这些内容均保留；本轮仅提交任务17补丁，提交号见 Git 版本记录。
+
+实际读取“实践\项目任务列表.docx”的任务15/16/17及任务18边界。任务17要求手工
+ThreadPoolExecutor、异步日志、DAO集合并发控制、并发预约校验与退出等待；任务书
+详细条款把统计预计算标为可选。任务18的适配器/装饰器和任务19的多存储方案不在本轮。
+本轮保留任务14四项实时Stream统计，不接入异步预计算：现有统计计算量小，接入后
+必须重新约定四项口径、TopN、权限、空数据、已删除资源及菜单展示顺序，收益不足以
+抵消语义变化。预约、审核、资源CRUD、状态和冲突校验仍同步执行。
+
+二、原链路与实现
+原日志链路：ControllerSupport按接口签名取Method → LogAspect定位实现方法注解 →
+反射调用Service一次 → 组装并脱敏OperationLogRecord → DaoFactory取得日志DAO →
+FileOperationLogDao.append。V4.3的append先验证及格式化，再追加文件并成功关闭，
+最后放入内存items；失败时标记DAO不可用，不发布未确认的内存记录，业务继续。
+
+新增 common.util.ThreadPoolUtil：Holder首次使用时创建唯一ThreadPoolExecutor；
+核心2、最大4、keepAlive 60秒、ArrayBlockingQueue容量128、operation-log-N命名
+线程、AbortPolicy拒绝。线程设为daemon，配合显式关闭等待；饱和时不在主线程
+代写磁盘，submit返回false，由日志切面发出一次不含异常详情的安全诊断。
+线程池只接收Runnable。pending计数在接受前登记、任务结束或拒绝时消除，
+awaitIdle供管理员日志查询等待已提交的日志完成，最多10秒；超时查询返回明确失败。
+SystemMain的finally覆盖菜单0、输入结束及初始化失败的退出路径；shutdown等待
+已接收任务最多10秒，超时/中断时输出诊断并调用shutdownNow，重复关闭幂等。
+未安装第二个JVM shutdownHook，也未改变退出提示/退出码。
+
+LogAspect在原有反射格式化、密码遮蔽及异常快照完成后才提交任务。任务只捕获
+该次新建的记录对象并append，不再访问原参数、Result或当前用户。记录对象为
+独占的完整值快照，提交后本路径不修改它；实体类既有setter仍保留以兼容V4.3。
+异步写入异常只报告诊断，不覆盖Result或原业务异常。日志DAO的unavailable、
+文件追加、needsLineBreak及items发布均在同一items锁内；八字段UTF-8格式、
+转义、null标记及历史读取逻辑未改。管理员18/19查询先等待池中已提交日志，
+正常完成后看见最终持久化结果；等待超时会明确提示稍后重试。
+
+三、并发控制与业务一致性
+四个DAO仍使用原ArrayList。AbstractFileDao的add/save/findFirst、各DAO的remove、
+resource.removeAndSave、findAll的拷贝、日志append/findAll均锁定各自items集合。
+Service层查询只遍历findAll在锁内生成的独立列表，避免在锁外遍历正在增删的
+原ArrayList；列表元素仍是共享实体，故资源/预约Service查询还持有统一外层协调锁。
+登录只读用户，注册在同一users DAO监视器内完成“查重→添加→保存/回滚”。
+
+资源与预约Service共用唯一ResourceDao实例作外层协调锁，覆盖提交、审核、取消、
+资源增改删、相关查询及统计；顺序固定为先外层resources监视器，再进入单个DAO
+的items锁。DAO内部不调用其他DAO，日志线程只取日志items锁，避免反向取锁。
+因此冲突校验到保存、审核状态及资源状态双文件保存、失败时内存回滚/补偿不会被
+另一业务线程插入。FileUtil仍采用同目录临时文件与ATOMIC_MOVE；每次save在
+DAO列表锁内格式化并替换完整快照。已有故障回滚语义经回归校验保留。
+
+V4.3允许同一资源同一时段存在多条PENDING，直到审核时才校验PASS冲突；旧回归
+明确要求该行为，故没有把并发提交改成“只允许一条PENDING”。这与任务17提示中
+“并发提交只成功一条PENDING”不一致。为了防止并发删除后留下仍待审核的有效
+预约，删除资源时新增PENDING保护：有PASS沿用原提示，有PENDING返回“存在待审核
+预约，不能删除资源。”；这是一处为并发完整性新增的业务限制，已经在控制台回归
+中覆盖无有效预约时仍可删除。没有声称满足“同一时段仅一条PENDING”。
+
+四、真实验证
+全部辅助源码、数据、编译产物及运行记录位于本轮新目录
+.v50-verification-20261207/，每个Java运行cwd均为该目录下的独立场景子目录，
+没有读取或写入根目录现有user/resource/reserve/operation_log数据。
+
+基线：从HEAD导出64个生产Java文件，以JDK8编译退出0；旧回归19种场景及各自
+新JVM重启，共38个进程，失败0。当前源码65个生产Java文件以同一JDK8编译退出0；
+相同38个回归进程失败0。原任务14统计5组API/11组控制台合计16/16通过；
+V4.3 ObjectReflectUtil契约输出“PASS contract checks=70”。V4.3日志集成/切面/
+保存故障及安全测试5个新JVM退出0，分别输出集成230项、切面13项、保存故障9项、
+反射Controller31项、安全切面36项。其原断言未改，仅在复制到本轮验证目录的
+测试辅助源码的日志读取前调用awaitIdle，以适应本版本异步时序。
+
+线程池专项：阻塞4个执行线程，队列装入128个任务，实际接收132、拒绝第133个；
+释放后shutdown完成132个，重复shutdown和关闭后再次提交均按预期，退出码0。
+异步接入：先阻塞两个工作线程，再通过UserController注册alice，主线程拿到成功
+Result时operation_log.txt尚不存在；释放后查询看见1条完整日志，密码未出现在
+文件中，退出码0。故障：日志路径为目录、初始化后追加路径被替换为目录、池饱和
+拒绝三种独立JVM场景，业务均返回成功，stderr均只出现安全诊断，日志查询明确
+不可用或被拒绝日志未持久化，原文件字节未被伪称写入。
+
+并发日志：64个提交线程，64个任务被接收；排空后文件64行、内存64条，
+新JVM加载64条成功，退出码均0。历史日志：复制真实V4.3样本22条，追加1条V5.0
+日志后为23条；旧文件字节保持为新文件前缀，新JVM重载23条，退出码均0。
+
+并发预约：每轮12线程，同一资源同一时段提交12条PENDING（遵守V4.3规则）；
+12线程审核同一记录仅1次成功，其余返回“已处理”；12线程取消该PASS记录仅
+1次成功，资源由OCCUPIED恢复AVAILABLE。另以12线程并发提交r2与删除r2，
+每轮实际成功11次、r2仍存在，没有待审核记录指向已删除资源。三轮独立JVM
+重复结果相同；每轮reserve/resource文件行数与内存列表一致，新JVM重载状态及
+记录数一致。并发正确性测试不作为吞吐量或延迟提升的证据。
+
+完整SystemMain控制台脚本分四次独立进程验证注册、登录、资源增改删、预约三条、
+通过/驳回/取消、管理员18/19日志查询及退出排空；四进程退出码0、stderr空，
+日志24条，最终预约状态[CANCEL,REJECT,CANCEL]，resource.txt为空，审核信息保留，
+密码未出现在stdout/stderr/日志。V4.3与V5.0的业务中文提示和最终状态一致；
+新差异是日志在异步队列中可能短暂不可见，查询/退出等待后可见。报告不将UUID、
+当前时间和线程调度顺序当作业务差异。
+
+主要原始证据：baseline/current目录中的compile.json、regression.json；
+task17-history-results.json、task17-history各场景目录；task14-check/run-*/results.json；
+v43-compat-results.json；current-console/full-console的四段输入输出JSON和summary.json。
+精确暂存后又以git show :路径从实际index导出65个生产Java源码及本轮测试入口，
+使用实际JDK8 -encoding UTF-8独立编译退出0；index-export/results.json记录
+3种旧业务场景及重启共6进程、线程池/异步/故障/并发/历史专项共11进程，均退出0。
+对index-export/classes再次运行完整SystemMain四段控制台流程，四进程退出码0、
+日志24条、最终状态[CANCEL,REJECT,CANCEL]，见index-console/full-console/。
+所有测试在独立目录运行，未制作或修改截图。
+
+五、已知界限与交付
+本轮没有实现统计预计算；不支持同一时段仅一条PENDING，原因见第三节。
+未模拟真实磁盘满、物理断电、无限期不可中断IO或跨文件物理原子事务；超时后
+尚未完成的后台日志可能丢失，并输出明确诊断。线程池容量有限，饱和时业务
+继续而日志拒绝并诊断；不能宣称所有故障下日志必然送达。所有Service一致性约束
+针对本进程内经过Service的业务调用；外部进程直接同时改写文本文件不受本轮锁保护。
+本轮不推送远端，不创建v5.0标签。原有用户SystemMain cause hunk及其他工作区
+材料保持原状；只暂存本轮退出钩子补丁。测试入口源码随本版本保存，验证输出
+目录保留在项目内供复核。实际index源码已完成独立编译/运行；SystemMain的用户
+cause判断差异只留在工作区，未进入index。
+本版本提交号见 Git 版本记录。

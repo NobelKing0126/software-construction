@@ -44,6 +44,8 @@ public class FileUserDao extends AbstractFileDao<User> implements UserDao {
 
     @Override
     public void remove(User user) {
-        items.remove(user);
+        synchronized (items) {
+            items.remove(user);
+        }
     }
 }
