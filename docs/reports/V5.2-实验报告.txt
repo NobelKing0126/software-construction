@@ -1,0 +1,60 @@
+V5.2 实验报告：任务19 配置驱动多存储方案
+日期：2026-12-08
+基线：refactor/v3.3-layer-responsibilities 分支，HEAD 与 v5.1 均为 2bb51e3eaf9110360c23f93f5b06fde3c10039b1；开始时暂存区为空。
+本版本提交号见 Git 版本记录。
+
+一、任务要求与实际实现
+
+1. 任务书第849—851段的 UserDao、ResourceDao、ReserveRecordDao 接口和 File DAO，在 V5.1 已存在。本轮沿用这些接口、BaseDao 与 OperationLogDao，没有重复抽象。FileUserDao、FileResourceDao、FileReserveRecordDao 改为延迟创建单例：损坏文件使读取抛出 DataAccessException，而非类初始化错误；失败后文件原样保留。
+2. 第852—863段：根目录新增 application.properties，默认 storageType=file，数据库参数仅保留注释示例，不含真实凭据。ConfigUtil 按运行工作目录读取 UTF-8 属性；每个 JVM 只读取一次，修改配置后须重启。配置缺失、不可读取或 storageType 不是 file/db 时改用 file，并输出不含配置值的提示。
+3. 第864—868段：原有 DaoFactory 扩展为简单工厂，四个入口分别选择同一存储类型的用户、资源、预约、操作日志 DAO。Service 和 Entity 源文件均未修改，Service 仍只依赖 DAO 接口。db 配置下连接、驱动或 SQL 故障明确失败，不会悄悄读写文件数据。
+4. 第869—872段：文件方案沿用 FileUtil 的缺失文件创建、空文件表示空数据集及原子替换保存。格式损坏、重复预约编号或无效状态无法无损推断时拒绝加载，保留原始字节，不擅自覆盖。DB 方案的 JdbcUtil 将连接和 SQL 失败转成友好 DataAccessException；提示和封装的原因不包含 URL、用户名、密码或原始 SQL 异常消息。操作日志故障提示已改为适用于两种存储的文本。
+5. 本轮新增 DBUserDao、DBResourceDao、DBReserveRecordDao、DBOperationLogDao 及 sql/v5.2-mysql.sql，覆盖四类持久化边界。前三类继续提供“先改内存、显式 save”的接口语义，每次 save 在 InnoDB 单表事务内替换该表记录；资源删除仅在保存成功后改内存列表。日志保持异步任务调用的追加接口，成功写入后才更新内存。数据库表需先在独立 MySQL schema 执行建表脚本。
+6. 第873—878段：ServiceFactory、Service 业务逻辑、Entity、预约状态枚举、V5.1 适配器与装饰器均保持原样。Factory 返回单例对象，Service 原有 synchronized(resources)、synchronized(users) 与 DAO 内部 items 锁仍使用相同对象。预约状态检查、跨预约/资源保存失败后的补偿仍由既有 Service 执行；数据库单表保存有事务，跨表操作仍是原有补偿模型，不具备一个原子事务的保证。新增另一种介质仍需扩展工厂分支，不能声称第877段的严格开闭原则在工厂层完全达成。
+7. 配置切换不迁移数据。file 使用工作目录下 user.txt、resource.txt、reserve.txt、operation_log.txt；db 使用四张独立 MySQL 表。切换配置并重启会看到另一套数据，本版本不把它称为全系统数据无缝迁移。既有 UML 文件有用户未提交改动，本轮没有改写或纳入提交；评分细则第947段要求的 UML 同步尚未完成。
+
+二、环境和隔离
+
+实际编译/运行 JDK：C:\Users\22614\AppData\Local\Programs\Temurin8\jdk8u504-b01。
+命令 rtk proxy 'C:\Users\22614\AppData\Local\Programs\Temurin8\jdk8u504-b01\bin\javac.exe' -version，stdout 为 javac 1.8.0_504，退出码 0。Java 运行记录的 stderr 为 openjdk version "1.8.0_504"、Temurin build 1.8.0_504-b01。所有生产 Java 源码均以该 javac 的 -encoding UTF-8 编译；没有把较新 JDK 的目标兼容编译算作 JDK 8 验证。
+检查 rtk proxy where.exe mysql 和 rtk proxy where.exe mysqld：均退出 1，输出 INFO: Could not find files for the given pattern(s).。按名称查 MySQL/MariaDB 服务未得到记录，3306 本机监听查询未得到记录；常见 MySQL/MariaDB 安装目录、项目和 .m2 对应目录均未发现 JDBC 驱动 jar。任务开始时项目没有 application.properties，也没有可用数据库凭据。
+V5.1 源码通过 git archive HEAD 导出到 .v52-verification-20261208/baseline/。所有 Java 进程的 cwd 均为对应测试子目录；每个文件模式新场景有独立 application.properties 和业务文件。配置缺失场景故意没有该配置文件。根目录既有业务数据、旧报告、教学材料、UML、验证目录及 SystemMain.java 中原有 if (cause != null) 工作区差异未作为测试输入。
+
+三、实际验证命令与结果
+
+1. 在 .v52-verification-20261208/baseline/ 为 cwd 执行：
+   rtk proxy python -u tests/run_regression.py --label v51-baseline
+   stdout 末行为 Results: 63/63 passed；退出码 0。基线包含原业务、权限、预约状态、保存失败补偿、CLI 和重启验证。
+2. 在项目根目录执行新增测试对 V5.1 的红灯：
+   rtk proxy python -u tests/run_task19.py --source-root .v52-verification-20261208/baseline/src --output-root .v52-verification-20261208/task19-red --scenario db-missing-driver --scenario corrupt-user
+   stdout 为 FAIL db-missing-driver、FAIL corrupt-user；退出码 1。前者实际选到文件 DAO 并创建 user.txt，后者实际为 ExceptionInInitializerError。原始 stderr、退出码和文件结果在该目录 results.json。
+3. 文件方案最终回归命令：
+   rtk proxy python -u tests/run_regression.py --label v52-final-file
+   stdout 末行为 Results: 63/63 passed；退出码 0。目录 out/regression/v52-final-file-xo3uk9rj/ 的 results.json 逐场景记录实际 Java 命令、cwd、输入、退出码、业务 txt 的 SHA-256；各场景 stdout.log、stderr.log 和 restart.*.log 单独保存。编译输出在 compile.log。
+   例：users 场景命令为 JDK8 java.exe -Dfile.encoding=UTF-8 -cp <该目录 classes> RegressionDriver users；输入为无，stdout 为 "PASS users"，stderr 为空，退出码 0。相同 cwd 的第二 JVM stdout 为 "PASS restart"，退出码 0；user.txt SHA-256 在前后均为 230b078560dbee58cc93a39184c76d3a66a22e162b943077921542dc9e55f5d2。
+   reservations 场景及其 restart 均退出 0，stdout 分别为 "PASS reservations" 和 "PASS restart"；reserve.txt 前后 SHA-256 均为 0d79473b2e2aafae262bd30bbb9bb729245f603dabd481667399c1ebdf9243ba。资源/预约保存失败、权限和 CLI 异常场景也包含于 63 项。
+4. 配置、文件安全及数据库故障注入命令：
+   rtk proxy python -u tests/run_task19.py --output-root .v52-verification-20261208/current-storage-5
+   stdout 为 17 项 PASS，退出码 0。每项的 application.properties、业务文件、Java 命令、stdout、stderr、退出码及文件大小见 current-storage-5/results.json 和各子目录日志。
+   missing-config：无配置输入，stderr 为“配置文件缺失，已使用文件存储。”；stdout 为 PASS missing-config，退出码 0，四个缺失业务文件被安全创建为空文件。invalid-config 输入 storageType=other，stderr 为“存储类型配置无效，已使用文件存储。”，退出码 0。
+   corrupt-user 输入 user.txt 的 8 字节 "damaged\n"；stdout 为 EXPECTED 读取数据失败…用户数据文件格式错误。及 PASS corrupt-user，stderr 为空、退出码 0；Java 断言前后字节完全相同。corrupt-reserve、corrupt-log 同样保留原始字节并明确失败。
+   db-connection-error 使用测试专用 FailingDriver，让连接异常消息包含 SENTINEL_SECRET；四类 DAO 均给出“数据库连接失败，请管理员检查数据库服务、表结构和配置。”，无 txt 数据文件产生。对应 CLI stdout 为该提示，stderr 为空、退出码 0。db-sql-error 的 CLI stdout 为“数据库读取失败，请管理员检查数据库服务、表结构和配置。”，stderr 为空、退出码 0。密码标记没有出现在输出或异常原因。这些是故障注入测试，不是 MySQL 真库验证。
+5. 异步日志、适配器/装饰器和并发命令：
+   rtk proxy python -u .v52-verification-20261208/run_patterns.py src .v52-verification-20261208/current-patterns-1
+   8/8 项退出 0；production、concurrency、各自 restart 的 stdout 分别是 PASS production、PASS concurrency、PASS restart。concurrency 在独立目录记录 20 条用户及 20 条日志，重启重新加载成功；production-failure 的 stderr 为“操作日志记录失败，业务执行结果不受影响；请管理员检查日志存储配置。”。实际命令、cwd、stdout、stderr、退出码及文件大小见 current-patterns-1/results.json。
+6. 预约状态与统计口径命令：
+   rtk proxy python -u .v52-verification-20261208/stats-harness/verify_task14.py --project-root . --source-root src
+   16/16 项退出 0；api-mixed stdout 为 PASS mixed: 48 assertions (including byte-for-byte unchanged files)，api-dynamic 为 PASS dynamic: 42 assertions (including byte-for-byte unchanged files)。测试覆盖四状态汇总、资源/用户统计、TopN 排序、权限、动态内存视图和 CLI 输入边界；其 cwd 均在 .v52-verification-20261208/stats-harness/task14-check/run-38vgz7el/，每个场景有独立文件和配置，结果 JSON 含命令、输入、退出码及数据文件前后 SHA-256，stdout/stderr 单独保存。
+
+四、Git index 独立验证
+
+使用 rtk proxy python -u .v52-verification-20261208/export_index.py .v52-verification-20261208/index-source-1 从实际 index 导出 82 个源码、配置、SQL 和测试文件。脚本输出 SystemMain index differs from worktree: True；index 仅含本轮日志提示改动，不含用户原有 if (cause != null) 差异。
+在项目根目录执行 rtk proxy python -u .v52-verification-20261208/index-source-1/tests/run_regression.py --label v52-index；该脚本只从导出的 index-source-1/src 收集全部生产 Java 源码，以实际 Temurin JDK 8、-encoding UTF-8 独立编译，并在各独立 cwd 运行。stdout 末行为 Results: 63/63 passed，退出码 0；证据在 .v52-verification-20261208/index-source-1/out/regression/v52-index-dt42a47i/。
+从 index-source-1/tests/run_task19.py 运行全部配置/故障场景：17/17，退出 0，记录在 .v52-verification-20261208/index-task19/。
+以 index-source-1/src 编译运行 Task18PatternCheck：8/8，退出 0，记录在 .v52-verification-20261208/index-patterns/。
+以 index-source-1/src 编译运行任务14统计专项：16/16，退出 0，记录在 .v52-verification-20261208/stats-harness/task14-check/run-tsqgg_yp/。
+
+五、限制与未完成验证
+
+本机没有可用 MySQL 服务、MySQL JDBC 驱动、独立测试库或凭据，所以没有执行真实 MySQL CRUD、日志持久化、事务/失败恢复及重启测试；不能据故障注入和编译结果宣称数据库方案已在 MySQL 上通过验收。真实数据库验证需要独立 MySQL schema、执行 sql/v5.2-mysql.sql、在非提交的本地配置中填写驱动/URL/用户/密码，并将 Connector/J 加入运行 classpath，再在独立库逐项验证四类 DAO 与跨表失败补偿。
+数据库 save 采用单表全量替换事务，保持现有缓存与 Service 补偿接口；跨表不是单一事务，也没有多进程同时修改同一数据集的合并机制。损坏文件中无法推断的历史记录不能自动恢复，需管理员从备份修复后重启。文件方案已真实验证；完整双介质切换与任务19评分细则中的 UML 更新尚待上述环境和独立工作完成。

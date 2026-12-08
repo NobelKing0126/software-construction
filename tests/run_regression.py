@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -63,13 +64,17 @@ def main():
     def execute(name, main_class="RegressionDriver", data=None, arguments=None, expectation="reject-date", fixtures=None, extra_check=None):
         cwd = output / name
         cwd.mkdir()
+        (cwd / "application.properties").write_text("storageType=file\n", encoding="utf-8")
         if main_class != "RegressionDriver":
             (cwd / "user.txt").write_text("student|student123|student|2026-01-01T00:00\nadmin|admin123|admin|2026-01-01T00:00\n", encoding="utf-8")
             (cwd / "resource.txt").write_text("r1|Room|classroom|AVAILABLE|A|test\n", encoding="utf-8")
             (cwd / "reserve.txt").write_text("", encoding="utf-8")
             for filename, contents in (fixtures or {}).items():
                 (cwd / filename).write_text(contents, encoding="utf-8")
-        completed = run([java, "-Dfile.encoding=UTF-8", "-cp", classes, main_class, *(arguments or [])], cwd, data)
+        command = [java, "-Dfile.encoding=UTF-8", "-cp", classes, main_class, *(arguments or [])]
+        completed = run(command, cwd, data)
+        (cwd / "stdout.log").write_text(completed.stdout, encoding="utf-8")
+        (cwd / "stderr.log").write_text(completed.stderr, encoding="utf-8")
         transcript = completed.stdout + completed.stderr
         if main_class == "RegressionDriver":
             passed = completed.returncode == 0
@@ -86,16 +91,27 @@ def main():
         if extra_check is not None:
             passed = passed and extra_check(transcript, cwd)
         (cwd / "transcript.log").write_text(transcript, encoding="utf-8")
-        results.append({"name": name, "passed": passed, "exit_code": completed.returncode})
+        results.append({"name": name, "passed": passed, "exit_code": completed.returncode,
+                        "command": [str(part) for part in command], "cwd": str(cwd),
+                        "input": data, "files": {item.name: hashlib.sha256(item.read_bytes()).hexdigest()
+                                                 for item in cwd.glob("*.txt")}})
         print(("PASS " if passed else "FAIL ") + name)
         if not passed:
             print(transcript[-1500:])
         if passed and main_class == "RegressionDriver":
-            restarted = run([java, "-Dfile.encoding=UTF-8", "-cp", classes, "RegressionDriver", "restart"], cwd)
+            restart_command = [java, "-Dfile.encoding=UTF-8", "-cp", classes, "RegressionDriver", "restart"]
+            restarted = run(restart_command, cwd)
+            (cwd / "restart.stdout.log").write_text(restarted.stdout, encoding="utf-8")
+            (cwd / "restart.stderr.log").write_text(restarted.stderr, encoding="utf-8")
             restart_log = restarted.stdout + restarted.stderr
             (cwd / "restart.log").write_text(restart_log, encoding="utf-8")
             restart_ok = restarted.returncode == 0
-            results.append({"name": name + "-restart", "passed": restart_ok, "exit_code": restarted.returncode})
+            results.append({"name": name + "-restart", "passed": restart_ok,
+                            "exit_code": restarted.returncode,
+                            "command": [str(part) for part in restart_command], "cwd": str(cwd),
+                            "input": None,
+                            "files": {item.name: hashlib.sha256(item.read_bytes()).hexdigest()
+                                      for item in cwd.glob("*.txt")}})
             print(("PASS " if restart_ok else "FAIL ") + name + "-restart")
             if not restart_ok:
                 print(restart_log[-1500:])

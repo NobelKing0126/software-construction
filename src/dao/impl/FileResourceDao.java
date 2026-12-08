@@ -9,14 +9,17 @@ import java.util.List;
 
 public class FileResourceDao extends AbstractFileDao<CampusResource> implements ResourceDao {
     private static final String FILE_NAME = "resource.txt";
-    private static final FileResourceDao INSTANCE = new FileResourceDao();
+    private static FileResourceDao instance;
 
     private FileResourceDao() {
         super(FILE_NAME, FileResourceDao::parseRecords, FileResourceDao::formatRecord);
     }
 
-    public static FileResourceDao getInstance() {
-        return INSTANCE;
+    public static synchronized FileResourceDao getInstance() {
+        if (instance == null) {
+            instance = new FileResourceDao();
+        }
+        return instance;
     }
 
     private static List<CampusResource> parseRecords(List<String[]> records) {

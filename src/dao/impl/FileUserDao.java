@@ -10,14 +10,17 @@ import java.util.List;
 
 public class FileUserDao extends AbstractFileDao<User> implements UserDao {
     private static final String FILE_NAME = "user.txt";
-    private static final FileUserDao INSTANCE = new FileUserDao();
+    private static FileUserDao instance;
 
     private FileUserDao() {
         super(FILE_NAME, FileUserDao::parseRecords, FileUserDao::formatRecord);
     }
 
-    public static FileUserDao getInstance() {
-        return INSTANCE;
+    public static synchronized FileUserDao getInstance() {
+        if (instance == null) {
+            instance = new FileUserDao();
+        }
+        return instance;
     }
 
     private static List<User> parseRecords(List<String[]> records) {

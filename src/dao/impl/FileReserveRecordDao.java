@@ -12,14 +12,17 @@ import java.util.Set;
 
 public class FileReserveRecordDao extends AbstractFileDao<ReserveRecord> implements ReserveRecordDao {
     private static final String FILE_NAME = "reserve.txt";
-    private static final FileReserveRecordDao INSTANCE = new FileReserveRecordDao();
+    private static FileReserveRecordDao instance;
 
     private FileReserveRecordDao() {
         super(FILE_NAME, FileReserveRecordDao::parseRecords, FileReserveRecordDao::formatRecord);
     }
 
-    public static FileReserveRecordDao getInstance() {
-        return INSTANCE;
+    public static synchronized FileReserveRecordDao getInstance() {
+        if (instance == null) {
+            instance = new FileReserveRecordDao();
+        }
+        return instance;
     }
 
     private static List<ReserveRecord> parseRecords(List<String[]> records) {
