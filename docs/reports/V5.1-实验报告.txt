@@ -1,0 +1,111 @@
+校园资源预约系统 V5.1 实验报告
+任务18：适配器、装饰器模式业务无侵入拓展
+
+一、任务书核对与起点
+固定工作目录：C:\Users\22614\Desktop\大三上\软件构造\校园资源预约系统。
+起点分支 refactor/v3.3-layer-responsibilities，HEAD 为
+92844303ec64496fb95e9f82e51ee42194f1854e，本地最新标签 v5.0，初始暂存区为空。
+原有16个已跟踪文件的未提交修改（包括 SystemMain.java 的 if (cause != null)）、
+旧报告、教学材料、UML，以及未跟踪的根目录业务数据和旧验证目录均保留。
+
+读取“实践\项目任务列表.docx”后核对全文953段：第796段是任务18标题；紧随的
+797—841段仍重复任务17线程池、异步日志与并发要求。全文对适配器、装饰器、
+Adapter、Decorator、V5.1 的搜索没有找到任务18的完整细则；第925段评分标准只
+要求模式落地准确，第844段起已进入任务19持久层方案。故本轮按任务18标题选择
+现有日志链路这个真实扩展点，不虚构新业务需求，不重复实现任务17线程池，也不
+提前引入任务19的配置驱动多存储、数据库、JDBC或DAO重构。
+
+二、环境与设计
+实际 JDK：C:\Users\22614\AppData\Local\Programs\Temurin8\jdk8u504-b01。
+java -version 输出 openjdk version "1.8.0_504"、Temurin build 1.8.0_504-b01；
+javac -version 输出 javac 1.8.0_504；两者退出码均为0。全部生产源码用该
+javac.exe -encoding UTF-8 编译；运行使用该 java.exe -Dfile.encoding=UTF-8。
+
+适配器：现有 OperationLogDao.append(OperationLogRecord) 是同步带参数调用，
+ThreadPoolUtil.submit 接受无参数的 Runnable。新增 OperationLogAppendAdapter
+实现 Runnable，保存一次已组装、已脱敏的记录以及 DAO Supplier；run() 在日志
+工作线程上取得原 DAO 并调用 append 一次。Supplier 保留 V5.0 的延迟获取时序：
+排队期间不会在业务线程初始化日志文件。调用方 LogAspect 只需提交任务，仍可
+即时返回业务结果，FileOperationLogDao 的写入与异常契约保持原状。
+
+装饰器：新增 FailureReportingLogTask 同样实现 Runnable，包住上述适配器。
+成功时委托一次、不重试、不改动记录；委托抛出 RuntimeException 时，仅输出
+一次原有不含敏感详情的中文诊断。队列拒绝及日志格式化失败也共用同一诊断入口。
+保留 V5.0 日志故障不覆盖业务 Result 或原业务异常的契约；没有改变线程池大小、
+等待时限或拒绝策略。
+
+生产接线：Controller/ControllerSupport → LogAspect（原有反射调用、@OperationLog
+注解识别和密码遮蔽）→ ThreadPoolUtil.submit(FailureReportingLogTask(
+OperationLogAppendAdapter)) → DaoFactory.getOperationLogDao() → FileOperationLogDao。
+管理员日志查询仍由 OperationLogServiceImpl 先检查权限、再 awaitIdle 后读取。
+ServiceFactory、所有 Service/DAO 接口和实现、Controller、ThreadPoolUtil、
+菜单、Result 结构、中文提示、原有八字段日志与业务数据文件格式均未修改。
+资源及预约状态规则、持久化回滚、任务14统计口径、任务15—17功能不受本轮
+接线改变。新增源码与测试入口都以实际 Temurin JDK 8 编译运行。
+
+三、真实验证与原始记录
+全部新运行数据、导出源码、编译产物和逐进程 JSON 记录位于项目内
+.v51-verification-20261207/。Java 运行 cwd 均在该目录下的独立场景子目录，
+未读写项目根目录现有 user.txt、resource.txt、reserve.txt、operation_log.txt。
+JSON 逐项保存实际命令、cwd、输入（控制台脚本保存完整 stdin，其他进程参数在
+command 中且 stdin 为 null）、stdout、stderr、退出码。回归和专项记录另存
+相关文件字节数/SHA-256；控制台另存每段执行后的四类文件快照及最终哈希。
+以下命令均在固定工作目录执行。
+
+1. rtk proxy python -X utf8 .v51-verification-20261207/run_checks.py baseline
+   从 HEAD 导出65个生产 Java 文件，以 JDK8 编译退出0，stdout 为
+   “compile baseline sources 65 exit 0”及
+   “regression baseline processes 38 failures 0”。19种原业务场景各运行一次并
+   另起 JVM 重启检查一次，38个进程退出码均为0；编译与运行 stderr 均为空。
+2. rtk proxy python -X utf8 .v51-verification-20261207/run_patterns.py baseline
+   测试入口编译退出0；adapter、decorator 在 V5.0 上分别退出1，stderr 明确为
+   “Missing V5.1 adapter in production classes”和
+   “Missing V5.1 decorator in production classes”，属于新增模式测试的预期红灯。
+3. rtk proxy python -X utf8 .v51-verification-20261207/run_checks.py current
+   当前工作区67个生产 Java 文件编译退出0，19种场景及重启共38进程失败0。
+   rtk proxy python -X utf8 .v51-verification-20261207/run_patterns.py current
+   适配器、装饰器成功/故障、真实 Controller 成功/异常日志、权限、20线程注册、
+   两次重启共8进程退出0；正常场景 stderr 空，两个故障场景 stderr 各仅一条
+   “操作日志记录失败，业务执行结果不受影响；请管理员检查 operation_log.txt。”。
+   适配器直写文件为1条八字段记录；真实链路注册成功与重复注册异常写入2条，
+   管理员可查、学生被拒绝且 Result.data 为 null，密码不在日志文件中。
+   重启时先确认加载2条并能登录；登录自身又产生第3条日志。并发注册产生20个
+   用户和20条日志，重启先加载20条并能登录；登录又产生第21条。日志路径为目录
+   时注册仍持久化1个用户，管理员查询明确失败。详细文件字节数和哈希见
+   current/patterns.json，各重启前后的文件变化没有被写成相同哈希。
+4. rtk proxy python -X utf8 .v51-verification-20261207/run_task17_compat.py current
+   只读取既有任务17测试入口和V4.3历史样本，在本轮目录运行15进程，失败0。
+   线程池实际接收132、拒绝1，释放后完成132；异步测试确认业务返回时日志尚未
+   落盘、排空后可查1条。日志加载失败、追加失败、队列拒绝均保留业务成功及一次
+   安全诊断；64线程日志写入64条且新JVM加载64条；历史22条保留原文件前缀并
+   追加成23条。三轮12线程预约并发均保持12条PENDING、同一记录仅1次审核通过
+   和1次取消成功，重启后的预约/资源状态一致。原始 stdout/stderr/退出码与文件
+   结果见 current/task17-compat.json。
+5. rtk proxy python -X utf8 .v51-verification-20261207/run_console_full.py
+   baseline-console .v51-verification-20261207/baseline/classes
+   同一脚本分别以 current-console/current/classes 与 index-console/index/classes
+   重跑（完整命令仅替换上述两个参数）。每组4个独立 SystemMain 进程，均退出0、
+   stderr 空；注册/登录、资源增改删、预约通过/驳回/取消、18/19日志菜单及退出
+   均得到预期中文提示。三组均生成24条日志，预约最终状态为
+   [CANCEL, REJECT, CANCEL]，资源文件最终为空，审核信息保留，密码未出现在
+   stdout、stderr 或日志。UUID与当前时间使各次文件哈希不同，未将哈希差异误判
+   为业务差异。输入、输出、退出码、逐步文件快照及哈希见各 full-console/ 目录。
+6. 仅暂存本轮三份生产源码和测试入口后，以实际 Git index 导出全部67份生产
+   源码及测试入口，执行
+   rtk proxy python -X utf8 .v51-verification-20261207/run_checks.py index index-final
+   输出 “compile index-final sources 67 exit 0”及
+   “regression index-final processes 38 failures 0”；随后执行
+   rtk proxy python -X utf8 .v51-verification-20261207/run_patterns.py index index-final
+   八个模式/权限/故障/并发/重启进程退出0，预期故障各有一次安全诊断。
+   index-final-source/、index-final/compile.json、regression.json、patterns.json
+   是最终源码独立验证的原始记录。index 的 SystemMain.java 为 HEAD 版本，
+   工作区用户未提交的 cause 判断差异未进入暂存源码，故提交不依赖该改动。
+
+四、限制与交付
+任务18无完整细则，因此本轮只在既有日志横切链路中落地两种模式，未增加新
+菜单或业务规则。日志仍是任务17定义的尽力异步写入：队列饱和、日志路径不可用
+或退出超时可能丢失日志，业务结果照常返回；不声称断电或跨进程写文件保证。
+未模拟物理断电、真实磁盘耗尽或无限期阻塞 I/O。测试输出目录留在项目内供复核，
+不加入本版本提交；本版本只提交必要源码、测试入口和本报告，不推送远端、不创建
+V5.1标签。原有用户改动及根目录业务数据保持原状。
+本版本提交号见 Git 版本记录。

@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import common.annotation.OperationLog;
 import common.util.ObjectReflectUtil;
@@ -21,8 +20,6 @@ import service.UserService;
 
 // Asynchronous logging. Target runtime: Temurin JDK 8 (1.8.0_504).
 public final class LogAspect {
-    private static final AtomicBoolean failureReported = new AtomicBoolean();
-
     private LogAspect() {
     }
 
@@ -67,24 +64,13 @@ public final class LogAspect {
                     redact(formatParams(args, authentication), secrets),
                     error == null ? redact(formatValue(result), secrets) : "未返回（抛出异常）",
                     error == null ? "" : redact(stackTrace(error), secrets));
-            if (!ThreadPoolUtil.submit(() -> {
-                try {
-                    DaoFactory.getOperationLogDao().append(record);
-                } catch (RuntimeException e) {
-                    reportFailure();
-                }
-            })) {
-                reportFailure();
+            if (!ThreadPoolUtil.submit(new FailureReportingLogTask(
+                    new OperationLogAppendAdapter(DaoFactory::getOperationLogDao, record)))) {
+                FailureReportingLogTask.reportFailure();
             }
         } catch (RuntimeException e) {
             // 日志格式化/持久化失败不得触发业务重试，也不得覆盖返回值或原异常。
-            reportFailure();
-        }
-    }
-
-    private static void reportFailure() {
-        if (failureReported.compareAndSet(false, true)) {
-            System.err.println("操作日志记录失败，业务执行结果不受影响；请管理员检查 operation_log.txt。");
+            FailureReportingLogTask.reportFailure();
         }
     }
 
