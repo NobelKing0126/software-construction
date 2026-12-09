@@ -38,7 +38,12 @@ V5.1 源码通过 git archive HEAD 导出到 .v52-verification-20261208/baseline
    stdout 为 17 项 PASS，退出码 0。每项的 application.properties、业务文件、Java 命令、stdout、stderr、退出码及文件大小见 current-storage-5/results.json 和各子目录日志。
    missing-config：无配置输入，stderr 为“配置文件缺失，已使用文件存储。”；stdout 为 PASS missing-config，退出码 0，四个缺失业务文件被安全创建为空文件。invalid-config 输入 storageType=other，stderr 为“存储类型配置无效，已使用文件存储。”，退出码 0。
    corrupt-user 输入 user.txt 的 8 字节 "damaged\n"；stdout 为 EXPECTED 读取数据失败…用户数据文件格式错误。及 PASS corrupt-user，stderr 为空、退出码 0；Java 断言前后字节完全相同。corrupt-reserve、corrupt-log 同样保留原始字节并明确失败。
-   db-connection-error 使用测试专用 FailingDriver，让连接异常消息包含 SENTINEL_SECRET；四类 DAO 均给出“数据库连接失败，请管理员检查数据库服务、表结构和配置。”，无 txt 数据文件产生。对应 CLI stdout 为该提示，stderr 为空、退出码 0。db-sql-error 的 CLI stdout 为“数据库读取失败，请管理员检查数据库服务、表结构和配置。”，stderr 为空、退出码 0。密码标记没有出现在输出或异常原因。这些是故障注入测试，不是 MySQL 真库验证。
+   db-connection-error 使用测试专用 FailingDriver，让连接异常消息包含 SENTINEL_SECRET；四类 DAO 均给出“数据库连接失败，请管理员检查数据库服务、表结构和配置。”，无 txt 数据文件产生。对应 CLI stdout 为该提示，stderr 为空、退出码 0。db-sql-error 的 CLI stdout 为“数据库读取失败，请管理员检查数据库服务、表结构和配置。”，stderr 为空、退出码 0。密码标记没有出现在输出或异常原因。这些是故障注入测试。
+6. 真实 MySQL 8.0.43 独立实例验证：
+   本机原无 MySQL 服务与客户端。为本轮验证下载官方 MySQL 8.0.43 免安装发行包和 Maven Central 的 Connector/J 8.0.33，解压与数据目录均保存在 .v52-verification-20261208/，未注册系统服务、未写入提交文件；用项目路径的 Windows 短路径绕开 mysqld 对中文路径的启动问题，实例只绑定 127.0.0.1:33061。通过 mysql.exe 创建独立库 campus_reserve_v52、最小权限用户 campus_app@localhost，执行 sql/v5.2-mysql.sql 后 SHOW TABLES 返回 campus_resources、campus_users、operation_logs、reserve_records；SELECT VERSION() 为 8.0.43，CURRENT_USER() 为 campus_app@localhost，冒烟检查退出 0。
+   增强后的 Task19StorageCheck/run_task19.py 新增 db-real 与 db-restart 场景。测试 cwd 在 .v52-verification-20261208/db-real-9/db-real/，配置由测试生成且不含提交凭据；classpath 追加测试目录下的 mysql-connector-j-8.0.33.jar。命令为 rtk proxy python -u tests/run_task19.py --output-root .v52-verification-20261208/db-real-9 --scenario db-real --db-password <本地测试密码>，stdout 为 PASS db-real 与 PASS db-real-restart，退出码 0。该场景验证四类 DAO 工厂单例、用户/资源/预约字段往返、日志追加与读取、预约 PENDING 到 PASS 的状态更新与 existsPassedByResourceId、主键冲突单表事务回滚、错误提示不含密码、失败后删除临时对象并重试成功、日志重复编号拒绝且内存集合不变；第二个 JVM 验证数据库停启恢复后四类数据与预约状态均重新加载。
+   完整存储套件命令为 rtk proxy python -u tests/run_task19.py --output-root .v52-verification-20261208/final-storage-2 --db-password <本地测试密码>；stdout 为 20 项 PASS，覆盖 7 个文件安全/配置场景、5 个数据库故障注入场景及各自 CLI、db-real、db-real-restart、独立 db-restart，退出码 0。真实 MySQL 停启恢复前先 Stop-Process mysqld，再以同一 my-ascii.ini 启动，Test-NetConnection 127.0.0.1:33061 返回 True；随后独立 db-restart 退出 0。
+   文件方案完整回归重跑命令为 rtk proxy python -u tests/run_regression.py --label v52-db-final-file；stdout 末行为 Results: 63/63 passed，退出码 0，证据在 out/regression/v52-db-final-file-z01pcqhy/。
 5. 异步日志、适配器/装饰器和并发命令：
    rtk proxy python -u .v52-verification-20261208/run_patterns.py src .v52-verification-20261208/current-patterns-1
    8/8 项退出 0；production、concurrency、各自 restart 的 stdout 分别是 PASS production、PASS concurrency、PASS restart。concurrency 在独立目录记录 20 条用户及 20 条日志，重启重新加载成功；production-failure 的 stderr 为“操作日志记录失败，业务执行结果不受影响；请管理员检查日志存储配置。”。实际命令、cwd、stdout、stderr、退出码及文件大小见 current-patterns-1/results.json。
@@ -53,8 +58,8 @@ V5.1 源码通过 git archive HEAD 导出到 .v52-verification-20261208/baseline
 从 index-source-1/tests/run_task19.py 运行全部配置/故障场景：17/17，退出 0，记录在 .v52-verification-20261208/index-task19/。
 以 index-source-1/src 编译运行 Task18PatternCheck：8/8，退出 0，记录在 .v52-verification-20261208/index-patterns/。
 以 index-source-1/src 编译运行任务14统计专项：16/16，退出 0，记录在 .v52-verification-20261208/stats-harness/task14-check/run-tsqgg_yp/。
+数据库验证补强后再次导出实际 index 到 index-source-2，导出 82 个文件，脚本输出 SystemMain index differs from worktree: True。以 index-source-2/src 与同步后的测试入口运行 file 与 db-real：PASS file、PASS db-real、PASS db-real-restart，退出 0，记录在 index-task19-db-5/。以 index-source-2/tests/run_regression.py 编译运行完整文件回归：Results: 63/63 passed，退出 0，证据在 index-source-2/out/regression/v52-index-db-final-cdlsesn8/。
 
 五、限制与未完成验证
 
-本机没有可用 MySQL 服务、MySQL JDBC 驱动、独立测试库或凭据，所以没有执行真实 MySQL CRUD、日志持久化、事务/失败恢复及重启测试；不能据故障注入和编译结果宣称数据库方案已在 MySQL 上通过验收。真实数据库验证需要独立 MySQL schema、执行 sql/v5.2-mysql.sql、在非提交的本地配置中填写驱动/URL/用户/密码，并将 Connector/J 加入运行 classpath，再在独立库逐项验证四类 DAO 与跨表失败补偿。
-数据库 save 采用单表全量替换事务，保持现有缓存与 Service 补偿接口；跨表不是单一事务，也没有多进程同时修改同一数据集的合并机制。损坏文件中无法推断的历史记录不能自动恢复，需管理员从备份修复后重启。文件方案已真实验证；完整双介质切换与任务19评分细则中的 UML 更新尚待上述环境和独立工作完成。
+真实 MySQL 8.0.43 独立实例已完成四类 DAO 的 CRUD、日志、单表事务回滚、预约状态、主键/日志唯一约束失败恢复和数据库重启验证；不再把数据库部分列为环境缺口。测试密码只保存在本轮验证目录和本地数据库中，未提交。数据库 save 采用单表全量替换事务，保持现有缓存与 Service 补偿接口；跨表不是单一事务，也没有多进程同时修改同一数据集的合并机制，所以这仍不是跨表无缝事务切换。损坏文件中无法推断的历史记录不能自动恢复，需管理员从备份修复后重启。任务19评分细则中的 UML 更新尚未完成。

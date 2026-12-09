@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -13,7 +14,7 @@ SCENARIOS = (
     "file", "missing-config", "invalid-config", "empty-files",
     "corrupt-user", "corrupt-reserve", "corrupt-log",
     "db-missing-config", "db-missing-driver", "db-connection-error", "db-sql-error",
-    "db-log-error",
+    "db-log-error", "db-real", "db-restart",
 )
 
 
@@ -28,6 +29,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=ROOT / "src")
     parser.add_argument("--output-root", type=Path, required=True)
+    parser.add_argument("--db-url", default="jdbc:mysql://127.0.0.1:33061/campus_reserve_v52?useSSL=false&allowPublicKeyRetrieval=true")
+    parser.add_argument("--db-user", default="campus_app")
+    parser.add_argument("--db-password", default="")
+    parser.add_argument("--db-jar", type=Path, default=ROOT / ".v52-verification-20261208" / "mysql-connector-j-8.0.33.jar")
     parser.add_argument("--scenario", action="append", choices=SCENARIOS)
     args = parser.parse_args()
     output = args.output_root.resolve()
@@ -69,6 +74,18 @@ def main():
                 props = ("storageType=db\ndb.driver=Task19StorageCheck$FailingDriver\n"
                          f"db.url=jdbc:task19:{fault}\n"
                          "db.user=test\ndb.password=SENTINEL_SECRET\n")
+            elif scenario == "db-real":
+                props = ("storageType=db\n"
+                         "db.driver=com.mysql.cj.jdbc.Driver\n"
+                         f"db.url={args.db_url}\n"
+                         f"db.user={args.db_user}\n"
+                         f"db.password={args.db_password}\n")
+            elif scenario == "db-restart":
+                props = ("storageType=db\n"
+                         "db.driver=com.mysql.cj.jdbc.Driver\n"
+                         f"db.url={args.db_url}\n"
+                         f"db.user={args.db_user}\n"
+                         f"db.password={args.db_password}\n")
             (cwd / "application.properties").write_text(props, encoding="utf-8")
         if scenario == "empty-files":
             for name in ("user.txt", "resource.txt", "reserve.txt", "operation_log.txt"):
@@ -79,7 +96,9 @@ def main():
             (cwd / "reserve.txt").write_bytes(b"bad|record\n")
         elif scenario == "corrupt-log":
             (cwd / "operation_log.txt").write_bytes(b"bad|log\n")
-        command = [java, "-Dfile.encoding=UTF-8", "-cp", classes,
+        classpath = str(classes) if scenario not in ("db-real", "db-restart") else os.pathsep.join(
+            [str(classes), str(args.db_jar)])
+        command = [java, "-Dfile.encoding=UTF-8", "-cp", classpath,
                    "Task19StorageCheck", scenario]
         completed = run(command, cwd)
         (cwd / "stdout.log").write_text(completed.stdout, encoding="utf-8")
@@ -92,13 +111,33 @@ def main():
         results.append(result)
         print(("PASS " if completed.returncode == 0 else "FAIL ") + scenario)
         if scenario.startswith("db-"):
-            command = [java, "-Dfile.encoding=UTF-8", "-cp", classes,
+            if scenario == "db-real":
+                command = [java, "-Dfile.encoding=UTF-8", "-cp", classpath,
+                           "Task19StorageCheck", "db-restart"]
+                console = run(command, cwd)
+                transcript = console.stdout + console.stderr
+                passed = (console.returncode == 0 and not (cwd / "user.txt").exists())
+                (cwd / "restart.stdout.log").write_text(console.stdout, encoding="utf-8")
+                (cwd / "restart.stderr.log").write_text(console.stderr, encoding="utf-8")
+                results.append({"scenario": scenario + "-restart", "command": [str(x) for x in command],
+                                "cwd": str(cwd), "exit_code": console.returncode,
+                                "passed": passed, "stdout": console.stdout,
+                                "stderr": console.stderr})
+                print(("PASS " if passed else "FAIL ") + scenario + "-restart")
+                continue
+            if scenario == "db-restart":
+                passed = True
+                continue
+            command = [java, "-Dfile.encoding=UTF-8", "-cp", classpath,
                        "ui.console.SystemMain"]
             console = run(command, cwd)
             transcript = console.stdout + console.stderr
             passed = (console.returncode == 0 and "失败" in transcript
                       and "SENTINEL_SECRET" not in transcript
-                      and not (cwd / "user.txt").exists())
+                      and not ((cwd / "user.txt").exists()
+                               or (cwd / "resource.txt").exists()
+                               or (cwd / "reserve.txt").exists()
+                               or (cwd / "operation_log.txt").exists()))
             (cwd / "cli.stdout.log").write_text(console.stdout, encoding="utf-8")
             (cwd / "cli.stderr.log").write_text(console.stderr, encoding="utf-8")
             results.append({"scenario": scenario + "-cli", "command": [str(x) for x in command],
