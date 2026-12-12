@@ -77,7 +77,10 @@ FileUserDao ..|> UserDao
 FileResourceDao ..|> ResourceDao
 FileReserveRecordDao ..|> ReserveRecordDao
 AbstractFileDao ..> FileUtil : 读取 / 原子替换保存
-FileOperationLogDao ..> FileUtil : 追加日志
+note right of FileOperationLogDao
+  直接追加 operation_log.txt，
+  不经过 FileUtil。
+end note
 
 DBUserDao --|> AbstractJdbcDao
 DBResourceDao --|> AbstractJdbcDao
@@ -92,7 +95,8 @@ JdbcUtil ..> ConfigUtil : 驱动 / URL / 用户 / 密码
 
 note bottom of DaoFactory
   file / db 两套 DAO 由配置选择；
-  四个具体 DAO 均经同步 getInstance() 延迟创建单例。
+  file / db 的八个实现均经 getInstance() 返回单例；
+  FileOperationLogDao 采用静态初始化，其余实现延迟创建。
 end note
 note bottom of AbstractFileDao
   items 锁保护缓存；add 修改缓存，save 显式持久化。

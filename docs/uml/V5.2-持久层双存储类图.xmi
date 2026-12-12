@@ -1,0 +1,433 @@
+<?xml version='1.0' encoding='utf-8'?>
+<xmi:XMI xmlns:uml="http://www.omg.org/spec/UML/20161101" xmlns:umldi="http://www.omg.org/spec/UML/20161101/UMLDI" xmlns:xmi="http://www.omg.org/spec/XMI/20131001" xmi:version="2.5.1" xmlns:dc="http://www.omg.org/spec/UML/20161101/UMLDC">
+  <uml:Model xmi:id="model_v52" name="校园资源预约系统 V5.2 配置驱动双存储">
+    <packagedElement xmi:type="uml:Package" xmi:id="pkg_dao" name="dao">
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_DaoFactory" name="DaoFactory" isLeaf="true">
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_factory_database" name="DATABASE" visibility="private" type="type_boolean" />
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_factory_User" name="getUserDao" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_factory_User_return" name="return" direction="return" type="itf_UserDao" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_factory_Resource" name="getResourceDao" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_factory_Resource_return" name="return" direction="return" type="itf_ResourceDao" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_factory_ReserveRecord" name="getReserveRecordDao" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_factory_ReserveRecord_return" name="return" direction="return" type="itf_ReserveRecordDao" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_factory_OperationLog" name="getOperationLogDao" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_factory_OperationLog_return" name="return" direction="return" type="itf_OperationLogDao" />
+        </ownedOperation>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Interface" xmi:id="itf_BaseDao" name="BaseDao">
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_base_add" name="add" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_base_add_p1" name="item" type="type_T" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_base_save" name="save" visibility="public" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Interface" xmi:id="itf_UserDao" name="UserDao">
+        <generalization xmi:type="uml:Generalization" xmi:id="gen_UserDao_BaseDao" general="itf_BaseDao" />
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_user_find" name="findByUsername" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_user_find_p1" name="username" type="type_String" />
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_user_find_return" name="return" direction="return" type="cls_User" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_user_remove" name="remove" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_user_remove_p1" name="user" type="cls_User" />
+        </ownedOperation>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Interface" xmi:id="itf_ResourceDao" name="ResourceDao">
+        <generalization xmi:type="uml:Generalization" xmi:id="gen_ResourceDao_BaseDao" general="itf_BaseDao" />
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_resource_findall" name="findAll" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_resource_findall_return" name="return" direction="return" type="type_List" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_resource_find" name="findById" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_resource_find_p1" name="id" type="type_String" />
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_resource_find_return" name="return" direction="return" type="cls_CampusResource" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_resource_remove_save" name="removeAndSave" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_resource_remove_save_p1" name="resource" type="cls_CampusResource" />
+        </ownedOperation>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Interface" xmi:id="itf_ReserveRecordDao" name="ReserveRecordDao">
+        <generalization xmi:type="uml:Generalization" xmi:id="gen_ReserveRecordDao_BaseDao" general="itf_BaseDao" />
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_reserve_findall" name="findAll" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_reserve_findall_return" name="return" direction="return" type="type_List" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_reserve_find" name="findById" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_reserve_find_p1" name="id" type="type_String" />
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_reserve_find_return" name="return" direction="return" type="cls_ReserveRecord" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_reserve_passed" name="existsPassedByResourceId" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_reserve_passed_p1" name="resourceId" type="type_String" />
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_reserve_passed_return" name="return" direction="return" type="type_boolean" />
+        </ownedOperation>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Interface" xmi:id="itf_OperationLogDao" name="OperationLogDao">
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_log_append" name="append" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_log_append_p1" name="record" type="cls_OperationLogRecord" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_log_findall" name="findAll" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_log_findall_return" name="return" direction="return" type="type_List" />
+        </ownedOperation>
+      </packagedElement>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Package" xmi:id="pkg_dao_impl" name="dao.impl">
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_AbstractFileDao" name="AbstractFileDao" isAbstract="true">
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_file_items" name="items" visibility="protected" type="type_List" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_file_filename" name="fileName" visibility="private" type="type_String" />
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_file_saveitems" name="saveItems" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_file_saveitems_p1" name="savedItems" type="type_List" />
+        </ownedOperation>
+        <interfaceRealization xmi:type="uml:InterfaceRealization" xmi:id="realize_AbstractFileDao_BaseDao" client="cls_AbstractFileDao" supplier="itf_BaseDao" contract="itf_BaseDao" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_AbstractJdbcDao" name="AbstractJdbcDao" isAbstract="true">
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_jdbc_items" name="items" visibility="protected" type="type_List" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_jdbc_table" name="table" visibility="private" type="type_String" />
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_jdbc_saveitems" name="saveItems" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_jdbc_saveitems_p1" name="savedItems" type="type_List" />
+        </ownedOperation>
+        <interfaceRealization xmi:type="uml:InterfaceRealization" xmi:id="realize_AbstractJdbcDao_BaseDao" client="cls_AbstractJdbcDao" supplier="itf_BaseDao" contract="itf_BaseDao" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_JdbcUtil" name="JdbcUtil" isLeaf="true">
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_jdbc_open" name="open" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_jdbc_open_return" name="return" direction="return" type="type_Connection" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_jdbc_failure" name="failure" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_jdbc_failure_p1" name="operation" type="type_String" />
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_jdbc_failure_p2" name="cause" type="type_Throwable" />
+        </ownedOperation>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_FileUserDao" name="FileUserDao">
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_FileUserDao_instance" name="getInstance" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_FileUserDao_instance_return" name="return" direction="return" type="cls_FileUserDao" />
+        </ownedOperation>
+        <interfaceRealization xmi:type="uml:InterfaceRealization" xmi:id="realize_FileUserDao" client="cls_FileUserDao" supplier="itf_UserDao" contract="itf_UserDao" />
+        <generalization xmi:type="uml:Generalization" xmi:id="gen_FileUserDao_base" general="cls_AbstractFileDao" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_FileResourceDao" name="FileResourceDao">
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_FileResourceDao_instance" name="getInstance" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_FileResourceDao_instance_return" name="return" direction="return" type="cls_FileResourceDao" />
+        </ownedOperation>
+        <interfaceRealization xmi:type="uml:InterfaceRealization" xmi:id="realize_FileResourceDao" client="cls_FileResourceDao" supplier="itf_ResourceDao" contract="itf_ResourceDao" />
+        <generalization xmi:type="uml:Generalization" xmi:id="gen_FileResourceDao_base" general="cls_AbstractFileDao" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_FileReserveRecordDao" name="FileReserveRecordDao">
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_FileReserveRecordDao_instance" name="getInstance" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_FileReserveRecordDao_instance_return" name="return" direction="return" type="cls_FileReserveRecordDao" />
+        </ownedOperation>
+        <interfaceRealization xmi:type="uml:InterfaceRealization" xmi:id="realize_FileReserveRecordDao" client="cls_FileReserveRecordDao" supplier="itf_ReserveRecordDao" contract="itf_ReserveRecordDao" />
+        <generalization xmi:type="uml:Generalization" xmi:id="gen_FileReserveRecordDao_base" general="cls_AbstractFileDao" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_FileOperationLogDao" name="FileOperationLogDao">
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_FileOperationLogDao_instance" name="getInstance" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_FileOperationLogDao_instance_return" name="return" direction="return" type="cls_FileOperationLogDao" />
+        </ownedOperation>
+        <interfaceRealization xmi:type="uml:InterfaceRealization" xmi:id="realize_FileOperationLogDao" client="cls_FileOperationLogDao" supplier="itf_OperationLogDao" contract="itf_OperationLogDao" />
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_FileOperationLogDao_append" name="append" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_FileOperationLogDao_append_p1" name="record" type="cls_OperationLogRecord" />
+        </ownedOperation>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_DBUserDao" name="DBUserDao">
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_DBUserDao_instance" name="getInstance" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_DBUserDao_instance_return" name="return" direction="return" type="cls_DBUserDao" />
+        </ownedOperation>
+        <interfaceRealization xmi:type="uml:InterfaceRealization" xmi:id="realize_DBUserDao" client="cls_DBUserDao" supplier="itf_UserDao" contract="itf_UserDao" />
+        <generalization xmi:type="uml:Generalization" xmi:id="gen_DBUserDao_base" general="cls_AbstractJdbcDao" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_DBResourceDao" name="DBResourceDao">
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_DBResourceDao_instance" name="getInstance" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_DBResourceDao_instance_return" name="return" direction="return" type="cls_DBResourceDao" />
+        </ownedOperation>
+        <interfaceRealization xmi:type="uml:InterfaceRealization" xmi:id="realize_DBResourceDao" client="cls_DBResourceDao" supplier="itf_ResourceDao" contract="itf_ResourceDao" />
+        <generalization xmi:type="uml:Generalization" xmi:id="gen_DBResourceDao_base" general="cls_AbstractJdbcDao" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_DBReserveRecordDao" name="DBReserveRecordDao">
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_DBReserveRecordDao_instance" name="getInstance" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_DBReserveRecordDao_instance_return" name="return" direction="return" type="cls_DBReserveRecordDao" />
+        </ownedOperation>
+        <interfaceRealization xmi:type="uml:InterfaceRealization" xmi:id="realize_DBReserveRecordDao" client="cls_DBReserveRecordDao" supplier="itf_ReserveRecordDao" contract="itf_ReserveRecordDao" />
+        <generalization xmi:type="uml:Generalization" xmi:id="gen_DBReserveRecordDao_base" general="cls_AbstractJdbcDao" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_DBOperationLogDao" name="DBOperationLogDao">
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_DBOperationLogDao_instance" name="getInstance" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_DBOperationLogDao_instance_return" name="return" direction="return" type="cls_DBOperationLogDao" />
+        </ownedOperation>
+        <interfaceRealization xmi:type="uml:InterfaceRealization" xmi:id="realize_DBOperationLogDao" client="cls_DBOperationLogDao" supplier="itf_OperationLogDao" contract="itf_OperationLogDao" />
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_DBOperationLogDao_append" name="append" visibility="public">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_DBOperationLogDao_append_p1" name="record" type="cls_OperationLogRecord" />
+        </ownedOperation>
+      </packagedElement>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Package" xmi:id="pkg_service" name="service">
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_ServiceFactory" name="ServiceFactory" isLeaf="true">
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_service_factory_User" name="getUserService" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_service_factory_User_return" name="return" direction="return" type="itf_UserService" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_service_factory_Resource" name="getResourceService" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_service_factory_Resource_return" name="return" direction="return" type="itf_ResourceService" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_service_factory_ReserveRecord" name="getReserveRecordService" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_service_factory_ReserveRecord_return" name="return" direction="return" type="itf_ReserveRecordService" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_service_factory_OperationLog" name="getOperationLogService" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_service_factory_OperationLog_return" name="return" direction="return" type="itf_OperationLogService" />
+        </ownedOperation>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Interface" xmi:id="itf_UserService" name="UserService" />
+      <packagedElement xmi:type="uml:Interface" xmi:id="itf_ResourceService" name="ResourceService" />
+      <packagedElement xmi:type="uml:Interface" xmi:id="itf_ReserveRecordService" name="ReserveRecordService" />
+      <packagedElement xmi:type="uml:Interface" xmi:id="itf_OperationLogService" name="OperationLogService" />
+    </packagedElement>
+    <packagedElement xmi:type="uml:Package" xmi:id="pkg_service_impl" name="service.impl">
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_UserServiceImpl" name="UserServiceImpl">
+        <interfaceRealization xmi:type="uml:InterfaceRealization" xmi:id="realize_UserServiceImpl" client="cls_UserServiceImpl" supplier="itf_UserService" contract="itf_UserService" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_UserServiceImpl_users" name="users" visibility="private" type="itf_UserDao" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_ResourceServiceImpl" name="ResourceServiceImpl">
+        <interfaceRealization xmi:type="uml:InterfaceRealization" xmi:id="realize_ResourceServiceImpl" client="cls_ResourceServiceImpl" supplier="itf_ResourceService" contract="itf_ResourceService" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_ResourceServiceImpl_resources" name="resources" visibility="private" type="itf_ResourceDao" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_ResourceServiceImpl_records" name="records" visibility="private" type="itf_ReserveRecordDao" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_ReserveRecordServiceImpl" name="ReserveRecordServiceImpl">
+        <interfaceRealization xmi:type="uml:InterfaceRealization" xmi:id="realize_ReserveRecordServiceImpl" client="cls_ReserveRecordServiceImpl" supplier="itf_ReserveRecordService" contract="itf_ReserveRecordService" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_ReserveRecordServiceImpl_records" name="records" visibility="private" type="itf_ReserveRecordDao" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_ReserveRecordServiceImpl_resources" name="resources" visibility="private" type="itf_ResourceDao" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_OperationLogServiceImpl" name="OperationLogServiceImpl">
+        <interfaceRealization xmi:type="uml:InterfaceRealization" xmi:id="realize_OperationLogServiceImpl" client="cls_OperationLogServiceImpl" supplier="itf_OperationLogService" contract="itf_OperationLogService" />
+        <ownedAttribute xmi:type="uml:Property" xmi:id="attr_OperationLogServiceImpl_logs" name="logs" visibility="private" type="itf_OperationLogDao" />
+      </packagedElement>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Package" xmi:id="pkg_utils" name="utils">
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_ConfigUtil" name="ConfigUtil" isLeaf="true">
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_config_type" name="getStorageType" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_config_type_return" name="return" direction="return" type="type_String" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_config_get" name="get" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_config_get_p1" name="key" type="type_String" />
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_config_get_return" name="return" direction="return" type="type_String" />
+        </ownedOperation>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_FileUtil" name="FileUtil" isLeaf="true">
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_file_read" name="readRecords" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_file_read_p1" name="fileName" type="type_String" />
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_file_read_return" name="return" direction="return" type="type_List" />
+        </ownedOperation>
+        <ownedOperation xmi:type="uml:Operation" xmi:id="op_file_write" name="writeRecords" visibility="public" isStatic="true">
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_file_write_p1" name="fileName" type="type_String" />
+          <ownedParameter xmi:type="uml:Parameter" xmi:id="op_file_write_p2" name="records" type="type_List" />
+        </ownedOperation>
+      </packagedElement>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Package" xmi:id="pkg_common" name="common">
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_LogAspect" name="LogAspect" isLeaf="true" />
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_OperationLogAppendAdapter" name="OperationLogAppendAdapter" isLeaf="true" />
+    </packagedElement>
+    <packagedElement xmi:type="uml:Package" xmi:id="pkg_common_util" name="common.util">
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_ThreadPoolUtil" name="ThreadPoolUtil" isLeaf="true" />
+    </packagedElement>
+    <packagedElement xmi:type="uml:Package" xmi:id="pkg_entity" name="entity">
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_User" name="User" />
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_CampusResource" name="CampusResource" />
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_ReserveRecord" name="ReserveRecord" />
+      <packagedElement xmi:type="uml:Class" xmi:id="cls_OperationLogRecord" name="OperationLogRecord" />
+    </packagedElement>
+    <packagedElement xmi:type="uml:DataType" xmi:id="type_String" name="String" />
+    <packagedElement xmi:type="uml:DataType" xmi:id="type_List" name="List" />
+    <packagedElement xmi:type="uml:DataType" xmi:id="type_Connection" name="Connection" />
+    <packagedElement xmi:type="uml:DataType" xmi:id="type_Throwable" name="Throwable" />
+    <packagedElement xmi:type="uml:PrimitiveType" xmi:id="type_boolean" name="boolean" />
+    <packagedElement xmi:type="uml:DataType" xmi:id="type_T" name="T" />
+    <packagedElement xmi:type="uml:Artifact" xmi:id="artifact_config" name="application.properties" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_UserServiceImpl_DaoFactory" name="按配置取得 DAO 单例" client="cls_UserServiceImpl" supplier="cls_DaoFactory" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_ResourceServiceImpl_DaoFactory" name="按配置取得 DAO 单例" client="cls_ResourceServiceImpl" supplier="cls_DaoFactory" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_ReserveRecordServiceImpl_DaoFactory" name="按配置取得 DAO 单例" client="cls_ReserveRecordServiceImpl" supplier="cls_DaoFactory" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_OperationLogServiceImpl_DaoFactory" name="按配置取得 DAO 单例" client="cls_OperationLogServiceImpl" supplier="cls_DaoFactory" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_config_artifact" name="读取工作目录配置" client="cls_ConfigUtil" supplier="artifact_config" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_factory_config" name="读取 storageType" client="cls_DaoFactory" supplier="cls_ConfigUtil" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_service_factory" name="Service 实现经工厂取得 DAO" client="pkg_service_impl" supplier="cls_DaoFactory" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_factory_FileUser" name="选择单例实现" client="cls_DaoFactory" supplier="cls_FileUserDao" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_factory_FileResource" name="选择单例实现" client="cls_DaoFactory" supplier="cls_FileResourceDao" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_factory_FileReserveRecord" name="选择单例实现" client="cls_DaoFactory" supplier="cls_FileReserveRecordDao" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_factory_FileOperationLog" name="选择单例实现" client="cls_DaoFactory" supplier="cls_FileOperationLogDao" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_factory_DBUser" name="选择单例实现" client="cls_DaoFactory" supplier="cls_DBUserDao" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_factory_DBResource" name="选择单例实现" client="cls_DaoFactory" supplier="cls_DBResourceDao" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_factory_DBReserveRecord" name="选择单例实现" client="cls_DaoFactory" supplier="cls_DBReserveRecordDao" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_factory_DBOperationLog" name="选择单例实现" client="cls_DaoFactory" supplier="cls_DBOperationLogDao" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_file_util" name="文件读写" client="cls_AbstractFileDao" supplier="cls_FileUtil" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_jdbc_util" name="连接与异常转换" client="cls_AbstractJdbcDao" supplier="cls_JdbcUtil" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_jdbc_config" name="读取 JDBC 配置" client="cls_JdbcUtil" supplier="cls_ConfigUtil" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_db_log_jdbc" name="日志追加" client="cls_DBOperationLogDao" supplier="cls_JdbcUtil" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_log_aspect_factory" name="取得日志 DAO" client="cls_LogAspect" supplier="cls_DaoFactory" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_log_aspect_pool" name="异步任务" client="cls_LogAspect" supplier="cls_ThreadPoolUtil" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_log_aspect_adapter" name="日志适配器" client="cls_LogAspect" supplier="cls_OperationLogAppendAdapter" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_log_adapter_port" name="追加接口" client="cls_OperationLogAppendAdapter" supplier="itf_OperationLogDao" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_factory_User_port" name="返回接口" client="cls_DaoFactory" supplier="itf_UserDao" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_factory_Resource_port" name="返回接口" client="cls_DaoFactory" supplier="itf_ResourceDao" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_factory_ReserveRecord_port" name="返回接口" client="cls_DaoFactory" supplier="itf_ReserveRecordDao" />
+    <packagedElement xmi:type="uml:Dependency" xmi:id="dep_factory_OperationLog_port" name="返回接口" client="cls_DaoFactory" supplier="itf_OperationLogDao" />
+    <ownedComment xmi:type="uml:Comment" xmi:id="note_config" annotatedElement="cls_ConfigUtil cls_DaoFactory">
+      <body>配置缺失或 storageType 非法时使用 file；db 连接/SQL 失败明确报错，不切换至文件；配置在每个 JVM 启动时读取一次，切换介质不迁移数据。</body>
+    </ownedComment>
+    <ownedComment xmi:type="uml:Comment" xmi:id="note_singleton" annotatedElement="cls_DaoFactory">
+      <body>四类 DAO 的 file/db 实现由 getInstance() 返回单例；Service 原有同步锁作用于同一 DAO 对象。</body>
+    </ownedComment>
+    <ownedComment xmi:type="uml:Comment" xmi:id="note_file" annotatedElement="cls_AbstractFileDao cls_FileUtil cls_FileOperationLogDao">
+      <body>前三类文件 DAO 经 AbstractFileDao 与 FileUtil 读写；FileOperationLogDao 独立追加日志。损坏文件不能无损修复时拒绝加载并保留原始字节。</body>
+    </ownedComment>
+    <ownedComment xmi:type="uml:Comment" xmi:id="note_jdbc" annotatedElement="cls_AbstractJdbcDao cls_JdbcUtil cls_DBOperationLogDao">
+      <body>前三类数据库 DAO 经 AbstractJdbcDao 在单表事务中保存；DBOperationLogDao 独立追加。跨表仍依赖 Service 补偿，不是一个原子事务。</body>
+    </ownedComment>
+  </uml:Model>
+  <umldi:Diagram xmi:type="umldi:UMLClassDiagram" xmi:id="diagram_v52" name="V5.2 持久层双存储类图" isFrame="false" modelElement="model_v52">
+    <ownedElement xmi:type="umldi:UMLShape" xmi:id="shape_artifact_config" modelElement="artifact_config">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_artifact_config" text="application.properties" modelElement="artifact_config" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_artifact_config" x="40" y="135" width="260" height="105" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_cls_ConfigUtil" modelElement="cls_ConfigUtil">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_cls_ConfigUtil" text="ConfigUtil" modelElement="cls_ConfigUtil" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_cls_ConfigUtil" x="345" y="135" width="260" height="105" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_cls_DaoFactory" modelElement="cls_DaoFactory">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_cls_DaoFactory" text="DaoFactory" modelElement="cls_DaoFactory" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_cls_DaoFactory" x="645" y="125" width="340" height="125" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLShape" xmi:id="shape_pkg_service_impl" modelElement="pkg_service_impl">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_pkg_service_impl" text="service.impl" modelElement="pkg_service_impl" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_pkg_service_impl" x="1030" y="130" width="490" height="115" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_itf_UserDao" modelElement="itf_UserDao">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_itf_UserDao" text="UserDao" modelElement="itf_UserDao" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_itf_UserDao" x="40" y="345" width="340" height="140" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_cls_FileUserDao" modelElement="cls_FileUserDao">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_cls_FileUserDao" text="FileUserDao" modelElement="cls_FileUserDao" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_cls_FileUserDao" x="40" y="535" width="165" height="130" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_cls_DBUserDao" modelElement="cls_DBUserDao">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_cls_DBUserDao" text="DBUserDao" modelElement="cls_DBUserDao" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_cls_DBUserDao" x="215" y="535" width="165" height="130" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_itf_ResourceDao" modelElement="itf_ResourceDao">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_itf_ResourceDao" text="ResourceDao" modelElement="itf_ResourceDao" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_itf_ResourceDao" x="420" y="345" width="340" height="140" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_cls_FileResourceDao" modelElement="cls_FileResourceDao">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_cls_FileResourceDao" text="FileResourceDao" modelElement="cls_FileResourceDao" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_cls_FileResourceDao" x="420" y="535" width="165" height="130" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_cls_DBResourceDao" modelElement="cls_DBResourceDao">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_cls_DBResourceDao" text="DBResourceDao" modelElement="cls_DBResourceDao" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_cls_DBResourceDao" x="595" y="535" width="165" height="130" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_itf_ReserveRecordDao" modelElement="itf_ReserveRecordDao">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_itf_ReserveRecordDao" text="ReserveRecordDao" modelElement="itf_ReserveRecordDao" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_itf_ReserveRecordDao" x="800" y="345" width="340" height="140" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_cls_FileReserveRecordDao" modelElement="cls_FileReserveRecordDao">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_cls_FileReserveRecordDao" text="FileReserveRecordDao" modelElement="cls_FileReserveRecordDao" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_cls_FileReserveRecordDao" x="800" y="535" width="165" height="130" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_cls_DBReserveRecordDao" modelElement="cls_DBReserveRecordDao">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_cls_DBReserveRecordDao" text="DBReserveRecordDao" modelElement="cls_DBReserveRecordDao" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_cls_DBReserveRecordDao" x="975" y="535" width="165" height="130" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_itf_OperationLogDao" modelElement="itf_OperationLogDao">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_itf_OperationLogDao" text="OperationLogDao" modelElement="itf_OperationLogDao" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_itf_OperationLogDao" x="1180" y="345" width="340" height="140" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_cls_FileOperationLogDao" modelElement="cls_FileOperationLogDao">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_cls_FileOperationLogDao" text="FileOperationLogDao" modelElement="cls_FileOperationLogDao" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_cls_FileOperationLogDao" x="1180" y="535" width="165" height="130" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_cls_DBOperationLogDao" modelElement="cls_DBOperationLogDao">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_cls_DBOperationLogDao" text="DBOperationLogDao" modelElement="cls_DBOperationLogDao" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_cls_DBOperationLogDao" x="1355" y="535" width="165" height="130" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_cls_AbstractFileDao" modelElement="cls_AbstractFileDao">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_cls_AbstractFileDao" text="AbstractFileDao" modelElement="cls_AbstractFileDao" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_cls_AbstractFileDao" x="40" y="750" width="340" height="102" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_cls_FileUtil" modelElement="cls_FileUtil">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_cls_FileUtil" text="FileUtil" modelElement="cls_FileUtil" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_cls_FileUtil" x="420" y="750" width="340" height="102" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_cls_AbstractJdbcDao" modelElement="cls_AbstractJdbcDao">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_cls_AbstractJdbcDao" text="AbstractJdbcDao" modelElement="cls_AbstractJdbcDao" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_cls_AbstractJdbcDao" x="800" y="750" width="340" height="102" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLClassifierShape" xmi:id="shape_cls_JdbcUtil" modelElement="cls_JdbcUtil">
+      <ownedElement xmi:type="umldi:UMLNameLabel" xmi:id="label_cls_JdbcUtil" text="JdbcUtil" modelElement="cls_JdbcUtil" />
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_cls_JdbcUtil" x="1180" y="750" width="340" height="102" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLShape" xmi:id="shape_note_config" modelElement="note_config">
+      <bounds xmi:type="dc:bounds" xmi:id="bounds_note_config" x="40" y="886" width="1480" height="76" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLEdge" xmi:id="edge_dep_config_artifact" source="shape_cls_ConfigUtil" target="shape_artifact_config" modelElement="dep_config_artifact">
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_config_artifact_0" x="345" y="188" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_config_artifact_1" x="300" y="188" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLEdge" xmi:id="edge_dep_factory_config" source="shape_cls_DaoFactory" target="shape_cls_ConfigUtil" modelElement="dep_factory_config">
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_config_0" x="645" y="188" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_config_1" x="605" y="188" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLEdge" xmi:id="edge_dep_service_factory" source="shape_pkg_service_impl" target="shape_cls_DaoFactory" modelElement="dep_service_factory">
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_service_factory_0" x="1030" y="188" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_service_factory_1" x="985" y="188" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLEdge" xmi:id="edge_dep_factory_User_port" source="shape_cls_DaoFactory" target="shape_itf_UserDao" modelElement="dep_factory_User_port">
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_User_port_0" x="815" y="250" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_User_port_1" x="815" y="305" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_User_port_2" x="210" y="305" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_User_port_3" x="210" y="345" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLEdge" xmi:id="edge_realize_FileUserDao" source="shape_cls_FileUserDao" target="shape_itf_UserDao" modelElement="realize_FileUserDao">
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_realize_FileUserDao_0" x="122" y="535" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_realize_FileUserDao_1" x="122" y="485" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLEdge" xmi:id="edge_realize_DBUserDao" source="shape_cls_DBUserDao" target="shape_itf_UserDao" modelElement="realize_DBUserDao">
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_realize_DBUserDao_0" x="297" y="535" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_realize_DBUserDao_1" x="297" y="485" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLEdge" xmi:id="edge_dep_factory_Resource_port" source="shape_cls_DaoFactory" target="shape_itf_ResourceDao" modelElement="dep_factory_Resource_port">
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_Resource_port_0" x="815" y="250" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_Resource_port_1" x="815" y="305" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_Resource_port_2" x="590" y="305" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_Resource_port_3" x="590" y="345" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLEdge" xmi:id="edge_realize_FileResourceDao" source="shape_cls_FileResourceDao" target="shape_itf_ResourceDao" modelElement="realize_FileResourceDao">
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_realize_FileResourceDao_0" x="502" y="535" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_realize_FileResourceDao_1" x="502" y="485" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLEdge" xmi:id="edge_realize_DBResourceDao" source="shape_cls_DBResourceDao" target="shape_itf_ResourceDao" modelElement="realize_DBResourceDao">
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_realize_DBResourceDao_0" x="677" y="535" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_realize_DBResourceDao_1" x="677" y="485" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLEdge" xmi:id="edge_dep_factory_ReserveRecord_port" source="shape_cls_DaoFactory" target="shape_itf_ReserveRecordDao" modelElement="dep_factory_ReserveRecord_port">
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_ReserveRecord_port_0" x="815" y="250" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_ReserveRecord_port_1" x="815" y="305" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_ReserveRecord_port_2" x="970" y="305" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_ReserveRecord_port_3" x="970" y="345" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLEdge" xmi:id="edge_realize_FileReserveRecordDao" source="shape_cls_FileReserveRecordDao" target="shape_itf_ReserveRecordDao" modelElement="realize_FileReserveRecordDao">
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_realize_FileReserveRecordDao_0" x="882" y="535" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_realize_FileReserveRecordDao_1" x="882" y="485" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLEdge" xmi:id="edge_realize_DBReserveRecordDao" source="shape_cls_DBReserveRecordDao" target="shape_itf_ReserveRecordDao" modelElement="realize_DBReserveRecordDao">
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_realize_DBReserveRecordDao_0" x="1057" y="535" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_realize_DBReserveRecordDao_1" x="1057" y="485" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLEdge" xmi:id="edge_dep_factory_OperationLog_port" source="shape_cls_DaoFactory" target="shape_itf_OperationLogDao" modelElement="dep_factory_OperationLog_port">
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_OperationLog_port_0" x="815" y="250" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_OperationLog_port_1" x="815" y="305" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_OperationLog_port_2" x="1350" y="305" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_dep_factory_OperationLog_port_3" x="1350" y="345" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLEdge" xmi:id="edge_realize_FileOperationLogDao" source="shape_cls_FileOperationLogDao" target="shape_itf_OperationLogDao" modelElement="realize_FileOperationLogDao">
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_realize_FileOperationLogDao_0" x="1262" y="535" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_realize_FileOperationLogDao_1" x="1262" y="485" />
+    </ownedElement>
+    <ownedElement xmi:type="umldi:UMLEdge" xmi:id="edge_realize_DBOperationLogDao" source="shape_cls_DBOperationLogDao" target="shape_itf_OperationLogDao" modelElement="realize_DBOperationLogDao">
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_realize_DBOperationLogDao_0" x="1437" y="535" />
+      <waypoint xmi:type="dc:waypoint" xmi:id="waypoint_realize_DBOperationLogDao_1" x="1437" y="485" />
+    </ownedElement>
+  </umldi:Diagram>
+</xmi:XMI>

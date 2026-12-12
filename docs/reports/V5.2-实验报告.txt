@@ -11,7 +11,7 @@ V5.2 实验报告：任务19 配置驱动多存储方案
 4. 第869—872段：文件方案沿用 FileUtil 的缺失文件创建、空文件表示空数据集及原子替换保存。格式损坏、重复预约编号或无效状态无法无损推断时拒绝加载，保留原始字节，不擅自覆盖。DB 方案的 JdbcUtil 将连接和 SQL 失败转成友好 DataAccessException；提示和封装的原因不包含 URL、用户名、密码或原始 SQL 异常消息。操作日志故障提示已改为适用于两种存储的文本。
 5. 本轮新增 DBUserDao、DBResourceDao、DBReserveRecordDao、DBOperationLogDao 及 sql/v5.2-mysql.sql，覆盖四类持久化边界。前三类继续提供“先改内存、显式 save”的接口语义，每次 save 在 InnoDB 单表事务内替换该表记录；资源删除仅在保存成功后改内存列表。日志保持异步任务调用的追加接口，成功写入后才更新内存。数据库表需先在独立 MySQL schema 执行建表脚本。
 6. 第873—878段：ServiceFactory、Service 业务逻辑、Entity、预约状态枚举、V5.1 适配器与装饰器均保持原样。Factory 返回单例对象，Service 原有 synchronized(resources)、synchronized(users) 与 DAO 内部 items 锁仍使用相同对象。预约状态检查、跨预约/资源保存失败后的补偿仍由既有 Service 执行；数据库单表保存有事务，跨表操作仍是原有补偿模型，不具备一个原子事务的保证。新增另一种介质仍需扩展工厂分支，不能声称第877段的严格开闭原则在工厂层完全达成。
-7. 配置切换不迁移数据。file 使用工作目录下 user.txt、resource.txt、reserve.txt、operation_log.txt；db 使用四张独立 MySQL 表。切换配置并重启会看到另一套数据，本版本不把它称为全系统数据无缝迁移。既有 UML 文件有用户未提交改动，本轮没有改写或纳入提交；评分细则第947段要求的 UML 同步尚未完成。
+7. 配置切换不迁移数据。file 使用工作目录下 user.txt、resource.txt、reserve.txt、operation_log.txt；db 使用四张独立 MySQL 表。切换配置并重启会看到另一套数据，本版本不把它称为全系统数据无缝迁移。保留有用户未提交改动的 V3.1 UML；后续新增 V5.2 双存储架构 UML 文件，见第六节。
 
 二、环境和隔离
 
@@ -62,4 +62,9 @@ V5.1 源码通过 git archive HEAD 导出到 .v52-verification-20261208/baseline
 
 五、限制与未完成验证
 
-真实 MySQL 8.0.43 独立实例已完成四类 DAO 的 CRUD、日志、单表事务回滚、预约状态、主键/日志唯一约束失败恢复和数据库重启验证；不再把数据库部分列为环境缺口。测试密码只保存在本轮验证目录和本地数据库中，未提交。数据库 save 采用单表全量替换事务，保持现有缓存与 Service 补偿接口；跨表不是单一事务，也没有多进程同时修改同一数据集的合并机制，所以这仍不是跨表无缝事务切换。损坏文件中无法推断的历史记录不能自动恢复，需管理员从备份修复后重启。任务19评分细则中的 UML 更新尚未完成。
+真实 MySQL 8.0.43 独立实例已完成四类 DAO 的 CRUD、日志、单表事务回滚、预约状态、主键/日志唯一约束失败恢复和数据库重启验证；不再把数据库部分列为环境缺口。测试密码只保存在本轮验证目录和本地数据库中，未提交。数据库 save 采用单表全量替换事务，保持现有缓存与 Service 补偿接口；跨表不是单一事务，也没有多进程同时修改同一数据集的合并机制，所以这仍不是跨表无缝事务切换。损坏文件中无法推断的历史记录不能自动恢复，需管理员从备份修复后重启。
+
+六、2026-12-12 补充 UML 架构图
+
+docs/uml/V5.2-双存储架构.puml 是可编辑图源；新增 docs/uml/V5.2-持久层双存储类图.xmi 为 UML 2.5.1 模型及 UMLDI 类图坐标，docs/uml/V5.2-持久层双存储类图.svg 为固定版面预览（1560 × 980）。图中包含四个 DAO 接口及各自的 file/db 实现、DaoFactory、ConfigUtil、AbstractFileDao/FileUtil、AbstractJdbcDao/JdbcUtil、Service 依赖、单例说明、日志边界、单表事务与跨表补偿限制。V3.1 的既有 UML 用户改动未纳入本版本。
+使用 Python ElementTree 解析 XMI：315 个 xmi:id 均唯一，257 个 type/general/client/supplier/contract/modelElement/source/target/annotatedElement 引用均能解析，包含 1 张类图；SVG 解析与 PyMuPDF 渲染得到 1560 × 980 图像，已人工检查长类名无裁切。未在 Visual Paradigm 中实际导入，目标软件对 UMLDI 版面的保留情况尚未验证。
