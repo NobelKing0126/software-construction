@@ -1,0 +1,51 @@
+V6.0 实验报告：任务20 项目视图拓展（方案A：Swing 桌面 C/S）
+日期：2026-12-12
+分支：refactor/v3.3-layer-responsibilities
+任务19生产代码基线：ad82d5971bc1684bd899743361ff6f4007ae1ecf
+V5.2 UML 独立收口提交：5bf94259dc2e4f7df897621166f47f4772ac04e2
+本版本提交号见 Git 版本记录。
+
+一、任务书与实现对应
+
+1. 第883—900段要求最终联调、文档、演示，并在方案A/B中选择一种。本轮选方案A，在 src/view/swing/ 新增 SwingMain、LoginFrame、RegisterDialog、DashboardFrame、AdminPanel、StudentPanel、PanelSupport、SwingTasks；控制台 MainView/SystemMain 原样保留。没有新增 Web 分支。
+2. 登录窗口调用 UserController.login 和 requireResourceAccess，注册窗口调用 UserController.register；成功登录沿用原 User 对象和 UserRole 仅作界面导航，不另建身份模型。管理员面板涵盖资源新增、全部/名称/ID 查询、修改、删除，预约全部/待审/条件查询及审核通过/驳回原因，日志全部/按用户查询，资源/热门资源/用户/状态统计。学生面板涵盖可预约资源、名称/ID 查询、预约提交、本人预约、取消预约及退出登录。
+3. 第893—894段和第946段的解耦要求：Swing 仅呈现内容、收集文本、解析时间格式和 TopN 整数格式、传参、显示 Result 与忙碌状态；账号规则、角色权限、预约冲突、审核状态、资源占用、统计口径、文件/JDBC 读写仍由原 Controller/Service/DAO 完成。Entity、Service、V5.1 适配器/装饰器、V5.2 DAO 契约均未改动。
+4. Controller/DAO 可能访问磁盘或 JDBC。SwingTasks 在 SwingWorker.doInBackground 调用 Controller，在 done() 回到事件线程更新标签/结果；操作期间禁用窗口输入和退出按钮。现有 ThreadPoolUtil 只处理操作日志，GUI 没有复用该线程池来执行前台请求。意外异常显示通用提示；业务与数据访问异常显示原有友好消息。日志视图只展示时间、用户名、操作名称及脱敏结果，不展示堆栈、SQL 或数据库 URL。
+5. 第947段所需的文件/JDBC 架构 UML 另存为 docs/uml/V5.2-双存储架构.puml 并独立提交，包含四类 DAO 接口及双实现、DaoFactory、ConfigUtil/JdbcUtil、单例、缓存与锁、显式 save 和单表事务边界。旧 V3.1 UML 的用户未提交修改保留。V6.0 新增 docs/uml/V6.0-Swing视图拓展.puml，画出 Swing/控制台共用 Controller/Service/DAO 的关系。
+6. 第888段结题复盘见下文；第889段录屏要求在本机环境未完成，真实截图和可复现脚本见 docs/demo/，限制在第六节说明。
+
+二、架构、范式、模式和原则复盘
+
+原始三层阶段是控制台菜单直接协调 Service/DAO；现有 MVC 阶段的控制台和新 Swing 都是表现层，通过 Controller 的 Result 接口调用 Service。Service 依赖四类 DAO 接口，由 DaoFactory 按配置选择文件或 JDBC 实现。V6.0 只增加第二种 View，没有复制业务与持久化代码。文件模式使用工作目录 application.properties 与四份 txt；db 模式使用同一 View 和四张 MySQL 表，切换配置须重启 JVM，不执行数据迁移。
+
+面向对象体现为 User/CampusResource/ReserveRecord 对象及 DAO 接口多态；命令式编程承担按钮事件、窗口状态与持久化边界；函数式写法沿用 Service 中的 Stream/Predicate/Optional 统计和查询。V6.0 没有把统计计算移到 View。
+
+模式落地：DaoFactory 是配置驱动简单工厂，文件/JDBC DAO 是各自单例；V5.1 的 OperationLogAppendAdapter 和 FailureReportingLogTask 仍在异步日志链；Controller 继续使用 LogAspect 装饰式横切日志。SwingWorker 只是 View 的异步协调，不构成新的持久化模式。工厂添加新介质仍需改分支，不能宣称严格满足开放封闭原则。
+
+单一职责：View 只收集/展示，Service 保持业务规则，DAO 管存取。依赖倒置：Service 对 DAO 接口编程。接口隔离：用户、资源、预约和日志 DAO 分开。复用既有 Controller/Service 避免两套规则漂移。高级机制复盘包括泛型 Result、反射 LogAspect、注解 OperationLog、Stream 统计、JDK 8 时间 API、Swing 事件线程和 SwingWorker、线程池异步日志、synchronized 缓存锁、JDBC try-with-resources 与事务回滚。文件与 JDBC 的 save 都是显式边界；JDBC 仅在单表替换时具备事务，跨预约/资源表仍是 Service 补偿，不能声称全系统单原子事务。
+
+三、真实环境与隔离
+
+实际编译和运行：C:\Users\22614\AppData\Local\Programs\Temurin8\jdk8u504-b01。java -version 为 openjdk version "1.8.0_504" / Temurin 1.8.0_504-b01。全部 82 个生产 Java 源码用该 JDK 的 javac.exe -encoding UTF-8 编译通过；不是较新 JDK 的兼容目标编译。
+
+开始时 HEAD 为 ad82d59，v5.1 标签为 2bb51e3，暂存区为空；工作区已有 SystemMain.java 的 if (cause != null)、旧报告、教学材料、V3.1 UML 和根目录业务数据等用户差异，均未纳入 V6.0。任务19 HEAD 用 git archive 导出到 .v60-verification-20261212/baseline/，其测试的每个 Java 运行 cwd 为该目录下独立场景子目录。V6.0 测试也只在 .v60-verification-20261212/ 下创建场景目录及各自配置、业务数据；不触碰根目录 user.txt、resource.txt、reserve.txt、operation_log.txt，也不覆盖 V5.0—V5.2 验证证据。
+
+MySQLV52 是本机运行中的 MySQL 8.0.43 服务，127.0.0.1:33061。用 sql/v5.2-mysql.sql 在独立的 campus_reserve_v60 与 campus_reserve_v60_contract schema 建四表；连接用户为 campus_app@localhost。测试密码只从已有本地验证配置读取，写在未跟踪的本轮验证目录，不提交到根目录 application.properties、报告或源码。前一个 schema 用于 Swing 全流程，后一个只用于 JDBC DAO 契约/事务测试，campus_reserve_v52 未作测试输入或写入目标。
+
+四、实际测试与记录位置
+
+1. 任务19 HEAD 控制台基线：在 .v60-verification-20261212/baseline/ 执行 rtk proxy python -u tests/run_regression.py --label v60-task19-head-baseline，stdout 末行 Results: 63/63 passed，退出码 0。基线证据在该目录 out/regression/v60-task19-head-baseline-v93odiyt/。本轮源码再执行 rtk proxy python -u tests/run_regression.py --label v60-worktree，stdout 末行 Results: 63/63 passed，退出码 0，记录在 out/regression/v60-worktree-r74n6es_/。
+2. 独立配置/损坏文件/JDBC 故障注入：rtk proxy python -u tests/run_task19.py --output-root .v60-verification-20261212/storage-boundary-1 --scenario file --scenario missing-config --scenario invalid-config --scenario empty-files --scenario corrupt-user --scenario corrupt-reserve --scenario corrupt-log --scenario db-missing-config --scenario db-missing-driver --scenario db-connection-error --scenario db-sql-error --scenario db-log-error，stdout 为 17 项 PASS，退出码 0。缺失/非法配置按原机制退回 file；损坏文件原字节不变并明确报错；数据库失败不创建 txt，注入标记不出现在 CLI 输出。各场景的 application.properties、输入文件、stdout/stderr、退出码和文件大小见 storage-boundary-1/results.json。注入 JDBC 是故障边界测试，不当作真实 MySQL 结果。
+3. Swing 桌面自动化：rtk proxy python -u tests/run_task20.py --output-root .v60-verification-20261212/swing-final --db-credential-file .v52-verification-20261208/db-real-9/db-real/application.properties。该命令先用实际 JDK 8 编译 82 个生产源码及 Task20SwingCheck，再运行 headless、file-workflow、file-restart、file-failure、db-failure、db-workflow、db-restart：stdout 7/7 PASS，退出码 0。每项的真实 Java 命令、cwd、输入配置、stdout、stderr、退出码与 txt SHA-256 见 swing-final/results.json，分场景日志在同目录。file-workflow 与 db-workflow 均在真实窗口中覆盖注册弱密码恢复、错误密码、退出登录、资源 CRUD/查询、学生非法时间恢复、提交/取消/本人预约、审核通过/空原因失败后驳回、统计非法 TopN 恢复、日志查询、权限边界。SwingWorker 专项断言 Controller 工作在后台线程、完成回调在事件线程。file/db 第二个 JVM 重新读取后，断言 3 条预约分别为 CANCEL/PASS/REJECT，驳回原因为“课程冲突”，状态汇总 0/1/1/1，资源 2 次申请中 1 次通过、1 次取消，通过率 0.5，资源保持 OCCUPIED，日志可查。headless stderr 为“当前环境不支持图形界面，请在桌面环境运行。”，退出 0，未创建业务文件。file-failure 中损坏 user.txt 的 SHA-256 前后相等；db-failure 未创建 txt，输出不含 SENTINEL_SECRET。
+4. 异步日志、适配器/装饰器和并发：rtk proxy python -u .v52-verification-20261208/run_patterns.py src .v60-verification-20261212/patterns-1，8/8 PASS，退出码 0。concurrency 场景 20 个用户及 20 条日志，第二个 JVM 重载成功；production-failure 仍为日志失败不覆盖业务结果。各项命令、cwd、stdout/stderr、退出码和文件大小在 patterns-1/results.json。
+5. 真实 JDBC 契约：先在 MySQLV52 的 campus_reserve_v60_contract 建表，再执行 rtk proxy python -u .v60-verification-20261212/run_db_contract.py，stdout 为 PASS db-real、PASS db-real-restart、PASS db-restart，退出码 0。真实 MySQL 中四类 DAO 单例、用户/资源/预约 CRUD、日志追加、预约状态、重复主键单表事务回滚、失败后清理与重试、日志唯一约束及第二 JVM 重载均通过；详细 stdout/stderr 和退出码见 db-contract-1/results.json。这部分与第2项模拟 JDBC 故障严格区分。
+6. 实际 MySQL 查询命令由 rtk proxy python -u .v60-verification-20261212/verify_mysql.py 以本地客户端执行并写入 mysql/query-results.json。campus_reserve_v60 查询退出 0，数据库返回 MySQL 8.0.43 / campus_app@localhost，users=2、resources=1、reserves=3、logs=21；CANCEL/PASS/REJECT 各 1，唯一现存资源 OCCUPIED。campus_reserve_v60_contract 查询退出 0，四表各 1 条，预约 PASS。db-workflow 目录无任何业务 txt 文件，证明界面没有第三套持久化分支。尝试 rtk proxy python -u .v60-verification-20261212/restart_mysql_service.py 停启服务时 sc stop 返回退出码 5；再次查询服务仍为 RUNNING。已验证应用 JVM 重启持久化，未验证本轮 MySQLV52 服务自身停启。
+7. Git index 独立验收：执行 rtk proxy python -u .v60-verification-20261212/export_index.py .v60-verification-20261212/index-source，从实际 index 导出 92 个源码、测试和配置文件；标准化行尾后，生产源码中只有用户未提交的 SystemMain.java 与 index 不同。从 index-source/ 执行 rtk proxy python -u tests/run_regression.py --label v60-index，stdout 为 Results: 63/63 passed，退出码 0，记录在 index-source/out/regression/v60-index-vql974un/。从项目根执行 index-source/tests/run_task19.py，以 --source-root index-source/src、--output-root .v60-verification-20261212/index-storage 和上述 12 个配置/故障 --scenario 参数运行，stdout 17/17 PASS，退出码 0。再从 index-source/tests/run_task20.py 执行 --source-root .v60-verification-20261212/index-source --output-root .v60-verification-20261212/index-swing --db-credential-file .v52-verification-20261208/db-real-9/db-real/application.properties --db-schema campus_reserve_v60_index --db-jar .v52-verification-20261208/mysql-connector-j-8.0.33.jar --screenshots .v60-verification-20261212/index-screenshots，编译 82 个生产源码并运行 7/7 file/db GUI 场景，全部退出 0，逐项输入、stdout、stderr、退出码、文件哈希见 index-swing/results.json。第三个独立 schema campus_reserve_v60_index 查询也返回 users=2、resources=1、reserves=3，说明提交中的源码不依赖工作区用户差异。
+
+五、界面与交付材料
+
+真实 Swing 运行中通过窗口 printAll 保存 docs/demo/V6.0-login.png、V6.0-admin.png、V6.0-student.png；人工检查登录窗口、管理员四个标签页、学生两个标签页的布局和控件。docs/demo/V6.0-演示脚本.md 提供可复现命令和手工演示步骤。新 UML 源图在 docs/uml/；所有生产源码、测试入口和报告均在项目内。截图不是凭空绘制的 UI 草图，其文字来自真实 Controller/Service 返回值。
+
+六、问题、限制与结论
+
+首轮自动化将“资源新增成功”误写为“资源添加成功”，导致断言失败；改正测试文案后重跑通过，业务代码无需修改。物理桌面抓屏在当前非交互会话返回全黑图，因此改为对实际运行窗口 printAll 渲染并人工检查；无法提供可信的连续演示录屏，未伪造视频。MySQLV52 服务停启因本机权限不足未完成，服务一直保持 RUNNING。数据库配置切换不迁移数据；跨预约/资源表不构成单一原子事务；损坏数据无法自动修复，需管理员从备份恢复。没有发现需要修改 Entity/Service/DAO 的任务20 BUG。

@@ -1,0 +1,92 @@
+@startuml
+title V6.0 Swing 与现有控制台共用业务链
+left to right direction
+skinparam classAttributeIconSize 0
+
+package "view.swing" {
+  class SwingMain
+  class LoginFrame
+  class RegisterDialog
+  class DashboardFrame
+  class AdminPanel
+  class StudentPanel
+  class SwingTasks <<SwingWorker coordinator>>
+}
+package "view / ui.console" {
+  class MainView
+  class SystemMain
+}
+package "controller" {
+  class UserController
+  class ResourceController
+  class ReserveController
+  class OperationLogController
+}
+package "service" {
+  interface UserService
+  interface ResourceService
+  interface ReserveRecordService
+  interface OperationLogService
+}
+package "dao" {
+  class DaoFactory
+  interface UserDao
+  interface ResourceDao
+  interface ReserveRecordDao
+  interface OperationLogDao
+}
+package "common" {
+  class LogAspect
+  class ThreadPoolUtil <<async log executor>>
+  class "Result<T>" as Result
+}
+
+SwingMain --> LoginFrame : EDT 显示
+LoginFrame --> RegisterDialog : 打开
+LoginFrame --> DashboardFrame : 登录成功后导航
+DashboardFrame *-- AdminPanel
+DashboardFrame *-- StudentPanel
+LoginFrame ..> SwingTasks
+RegisterDialog ..> SwingTasks
+AdminPanel ..> SwingTasks
+StudentPanel ..> SwingTasks
+SwingTasks ..> Result : 完成后在 EDT 展示
+LoginFrame ..> UserController : 后台调用
+RegisterDialog ..> UserController : 后台调用
+AdminPanel ..> ResourceController : 后台调用
+AdminPanel ..> ReserveController : 后台调用
+AdminPanel ..> OperationLogController : 后台调用
+StudentPanel ..> ResourceController : 后台调用
+StudentPanel ..> ReserveController : 后台调用
+SystemMain --> MainView
+MainView ..> UserController
+MainView ..> ResourceController
+MainView ..> ReserveController
+UserController --> UserService
+ResourceController --> ResourceService
+ReserveController --> ReserveRecordService
+OperationLogController --> OperationLogService
+UserController ..> LogAspect
+ResourceController ..> LogAspect
+ReserveController ..> LogAspect
+LogAspect ..> ThreadPoolUtil
+UserService --> UserDao
+ResourceService --> ResourceDao
+ResourceService --> ReserveRecordDao
+ReserveRecordService --> ReserveRecordDao
+ReserveRecordService --> ResourceDao
+OperationLogService --> OperationLogDao
+DaoFactory ..> UserDao
+DaoFactory ..> ResourceDao
+DaoFactory ..> ReserveRecordDao
+DaoFactory ..> OperationLogDao
+
+note bottom of SwingTasks
+  Controller/Service/DAO 调用在 SwingWorker 后台执行；
+  EDT 只更新控件与 Result 状态。
+end note
+note bottom of DaoFactory
+  application.properties 在每个 JVM 选择 file 或 db；
+  两套视图复用同一套 DAO 接口与业务规则。
+end note
+@enduml
