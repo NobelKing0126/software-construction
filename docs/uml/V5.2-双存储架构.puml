@@ -1,0 +1,110 @@
+@startuml
+title V5.2 文件 / JDBC 双存储架构
+skinparam classAttributeIconSize 0
+left to right direction
+
+package "Service（业务与跨 DAO 补偿）" {
+  class UserServiceImpl
+  class ResourceServiceImpl
+  class ReserveRecordServiceImpl
+  class OperationLogServiceImpl
+}
+package "dao（接口与工厂）" {
+  class DaoFactory <<simple factory>> {
+    +getUserDao(): UserDao
+    +getResourceDao(): ResourceDao
+    +getReserveRecordDao(): ReserveRecordDao
+    +getOperationLogDao(): OperationLogDao
+  }
+  interface UserDao
+  interface ResourceDao
+  interface ReserveRecordDao
+  interface OperationLogDao
+}
+package "dao.impl（文件实现）" {
+  abstract class AbstractFileDao<T> {
+    #items: List<T>
+    +save(): void
+  }
+  class FileUserDao <<singleton>>
+  class FileResourceDao <<singleton>>
+  class FileReserveRecordDao <<singleton>>
+  class FileOperationLogDao <<singleton>>
+}
+package "dao.impl（JDBC 实现）" {
+  abstract class AbstractJdbcDao<T> {
+    #items: List<T>
+    +save(): void
+    #saveItems(items): void
+  }
+  class DBUserDao <<singleton>>
+  class DBResourceDao <<singleton>>
+  class DBReserveRecordDao <<singleton>>
+  class DBOperationLogDao <<singleton>>
+  class JdbcUtil {
+    {static} open(): Connection
+  }
+}
+package "utils" {
+  class ConfigUtil {
+    {static} getStorageType(): String
+    {static} get(key): String
+  }
+  class FileUtil
+}
+
+UserServiceImpl --> UserDao
+ResourceServiceImpl --> ResourceDao
+ResourceServiceImpl --> ReserveRecordDao
+ReserveRecordServiceImpl --> ReserveRecordDao
+ReserveRecordServiceImpl --> ResourceDao
+OperationLogServiceImpl --> OperationLogDao
+UserServiceImpl ..> DaoFactory
+ResourceServiceImpl ..> DaoFactory
+ReserveRecordServiceImpl ..> DaoFactory
+OperationLogServiceImpl ..> DaoFactory
+DaoFactory ..> ConfigUtil : 每 JVM 读取一次 storageType
+DaoFactory ..> UserDao
+DaoFactory ..> ResourceDao
+DaoFactory ..> ReserveRecordDao
+DaoFactory ..> OperationLogDao
+
+FileUserDao --|> AbstractFileDao
+FileResourceDao --|> AbstractFileDao
+FileReserveRecordDao --|> AbstractFileDao
+FileOperationLogDao ..|> OperationLogDao
+FileUserDao ..|> UserDao
+FileResourceDao ..|> ResourceDao
+FileReserveRecordDao ..|> ReserveRecordDao
+AbstractFileDao ..> FileUtil : 读取 / 原子替换保存
+FileOperationLogDao ..> FileUtil : 追加日志
+
+DBUserDao --|> AbstractJdbcDao
+DBResourceDao --|> AbstractJdbcDao
+DBReserveRecordDao --|> AbstractJdbcDao
+DBOperationLogDao ..|> OperationLogDao
+DBUserDao ..|> UserDao
+DBResourceDao ..|> ResourceDao
+DBReserveRecordDao ..|> ReserveRecordDao
+AbstractJdbcDao ..> JdbcUtil : 获取连接
+DBOperationLogDao ..> JdbcUtil : 追加日志
+JdbcUtil ..> ConfigUtil : 驱动 / URL / 用户 / 密码
+
+note bottom of DaoFactory
+  file / db 两套 DAO 由配置选择；
+  四个具体 DAO 均经同步 getInstance() 延迟创建单例。
+end note
+note bottom of AbstractFileDao
+  items 锁保护缓存；add 修改缓存，save 显式持久化。
+  文件写入使用临时文件原子替换。
+end note
+note bottom of AbstractJdbcDao
+  items 锁保护缓存；save 在单表事务内替换该表记录。
+  SQL 失败回滚该表，不包含跨表原子提交。
+end note
+note bottom of ReserveRecordServiceImpl
+  synchronized(resources) 包裹预约状态转换；
+  涉及预约表和资源表时仍使用既有补偿，
+  不保证跨表为单一原子事务。
+end note
+@enduml
