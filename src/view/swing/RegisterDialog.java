@@ -8,7 +8,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
-import controller.UserController;
 final class RegisterDialog extends JDialog {
     private static final int WINDOW_WIDTH = 440;
     private static final int WINDOW_HEIGHT = 220;

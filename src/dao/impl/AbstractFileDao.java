@@ -1,5 +1,4 @@
 package dao.impl;
-import dao.BaseDao;
 import common.DataAccessException;
 import utils.FileUtil;
 import utils.TextUtil;
@@ -8,7 +7,6 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
-import java.util.function.Predicate;
 // Shared file DAO storage and lookup. Verified with Temurin JDK 8 (1.8.0_504).
 public abstract class AbstractFileDao<T> extends AbstractCachedDao<T> {
     private final String fileName;

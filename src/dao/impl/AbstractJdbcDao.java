@@ -1,6 +1,5 @@
 package dao.impl;
 import common.DataAccessException;
-import dao.BaseDao;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
