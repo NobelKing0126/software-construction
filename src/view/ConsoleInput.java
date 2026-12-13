@@ -6,8 +6,8 @@ import java.util.function.Function;
 import enums.AuditDecision;
 import enums.ReserveQueryField;
 import enums.ResourceStatus;
-import common.BusinessException;
-import common.InvalidResourceStatusException;
+import common.exception.BusinessException;
+import common.exception.InvalidResourceStatusException;
 import utils.TextUtil;
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public final class ConsoleInput {

@@ -5,22 +5,18 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
-import common.BusinessException;
 import common.Result;
+import common.exception.BusinessException;
 import entity.User;
 import enums.UserRole;
 final class ConsoleMenu {
     static final String EXIT_KEY = "0";
     static final class Item {
-        private final String key, label;
-        private final Set<UserRole> roles;
+        private final String label;
         private final Function<User, Result<Void>> accessGuard;
         private final Runnable action;
-        private Item(String key, String label, Set<UserRole> roles,
-                Function<User, Result<Void>> accessGuard, Runnable action) {
-            this.key = key;
+        private Item(String label, Function<User, Result<Void>> accessGuard, Runnable action) {
             this.label = label;
-            this.roles = roles;
             this.accessGuard = accessGuard;
             this.action = action;
         }
@@ -28,19 +24,21 @@ final class ConsoleMenu {
     private final ConsoleInput input;
     private final User user;
     private final String title, exitMessage;
-    private final List<Item> items = new ArrayList<Item>();
+    private final List<Item> visibleItems = new ArrayList<Item>();
     ConsoleMenu(ConsoleInput input, User user, String title, String exitMessage) {
         this.input = input;
         this.user = user;
         this.title = title;
         this.exitMessage = exitMessage;
     }
-    void add(String key, String label, Runnable action) {
-        add(key, label, Collections.<UserRole>emptySet(), null, action);
+    void add(String label, Runnable action) {
+        add(label, Collections.<UserRole>emptySet(), null, action);
     }
-    void add(String key, String label, Set<UserRole> roles,
+    void add(String label, Set<UserRole> roles,
             Function<User, Result<Void>> guard, Runnable action) {
-        items.add(new Item(key, label, roles, guard, action));
+        if (roles.isEmpty() || user != null && roles.contains(user.getRole())) {
+            visibleItems.add(new Item(label, guard, action));
+        }
     }
     void run() {
         while (true) {
@@ -62,18 +60,17 @@ final class ConsoleMenu {
         }
     }
     private void execute(String choice) {
-        Item item = find(choice, true);
-        if (item == null) {
-            Item forbidden = find(choice, false);
-            if (forbidden == null) {
-                System.out.println("无效选项，请重新选择。");
-            } else {
-                Result<Void> access = forbidden.accessGuard == null
-                        ? Result.fail("权限不足。") : forbidden.accessGuard.apply(user);
-                ConsoleOutput.showResult(access.isSuccess() ? Result.fail("权限不足。") : access);
-            }
+        int index;
+        try {
+            index = Integer.parseInt(choice) - 1;
+        } catch (NumberFormatException e) {
+            index = -1;
+        }
+        if (index < 0 || index >= visibleItems.size()) {
+            System.out.println("无效选项，请重新选择。");
             return;
         }
+        Item item = visibleItems.get(index);
         if (item.accessGuard != null) {
             Result<Void> access = item.accessGuard.apply(user);
             if (!access.isSuccess()) {
@@ -83,17 +80,10 @@ final class ConsoleMenu {
         }
         item.action.run();
     }
-    private Item find(String key, boolean visibleOnly) {
-        for (Item item : items) {
-            boolean visible = item.roles.isEmpty() || user != null && item.roles.contains(user.getRole());
-            if (item.key.equals(key) && (!visibleOnly || visible)) return item;
-        }
-        return null;
-    }
     private void render() {
         System.out.println(title);
-        for (Item item : items) {
-            if (find(item.key, true) == item) System.out.println(item.key + ". " + item.label);
+        for (int i = 0; i < visibleItems.size(); i++) {
+            System.out.println((i + 1) + ". " + visibleItems.get(i).label);
         }
         System.out.println(EXIT_KEY + ". 退出");
         System.out.print("请选择：");

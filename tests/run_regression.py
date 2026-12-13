@@ -118,31 +118,31 @@ def main():
 
     for scenario in KNOWN_SCENARIOS + ([] if args.known_only else BUSINESS_SCENARIOS):
         execute(scenario, arguments=[scenario])
-    execute("cli-eof-main", "ui.console.SystemMain", "")
-    execute("cli-eof-login", "ui.console.SystemMain", "1\nstudent\n")
-    execute("cli-invalid-date", "ui.console.SystemMain", "1\nstudent\nstudent123\n10\nr1\n2099-02-30 10:00\n2099-03-01 11:00\ninvalid date\n0\n0\n")
+    execute("cli-eof-main", "app.SystemMain", "")
+    execute("cli-eof-login", "app.SystemMain", "1\nstudent\n")
+    execute("cli-invalid-date", "app.SystemMain", "1\nstudent\nstudent123\n4\nr1\n2099-02-30 10:00\n2099-03-01 11:00\ninvalid date\n0\n0\n")
     if not args.known_only:
         for name, data in {
             "register": "2\nnew-student\n",
             "student-menu": "1\nstudent\nstudent123\n",
-            "reserve-id": "1\nstudent\nstudent123\n10\n",
-            "reserve-time": "1\nstudent\nstudent123\n10\nr1\n2099-01-01 10:00\n",
-            "reserve-remark": "1\nstudent\nstudent123\n10\nr1\n2099-01-01 10:00\n2099-01-01 11:00\n",
-            "cancel": "1\nstudent\nstudent123\n12\n",
+            "reserve-id": "1\nstudent\nstudent123\n4\n",
+            "reserve-time": "1\nstudent\nstudent123\n4\nr1\n2099-01-01 10:00\n",
+            "reserve-remark": "1\nstudent\nstudent123\n4\nr1\n2099-01-01 10:00\n2099-01-01 11:00\n",
+            "cancel": "1\nstudent\nstudent123\n6\n",
         }.items():
-            execute("cli-eof-" + name, "ui.console.SystemMain", data)
-        execute("cli-valid-leap-date", "ui.console.SystemMain", "1\nstudent\nstudent123\n10\nr1\n2096-02-29 10:00\n2096-02-29 11:00\nvalid leap day\n0\n0\n", expectation="accept-date")
-        execute("cli-invalid-century-date", "ui.console.SystemMain", "1\nstudent\nstudent123\n10\nr1\n2100-02-29 10:00\n2100-03-01 11:00\ninvalid century day\n0\n0\n")
-        execute("cli-invalid-hour", "ui.console.SystemMain", "1\nstudent\nstudent123\n10\nr1\n2099-01-01 24:00\n2099-01-02 11:00\ninvalid hour\n0\n0\n")
-        execute("cli-login-logout", "ui.console.SystemMain", "1\nstudent\nstudent123\n0\n0\n", expectation="login")
-        execute("cli-password-spaces", "ui.console.SystemMain", "2\n  trimmed  \n secret \n1\n trimmed \n secret \n0\n0\n", expectation="login", extra_check=lambda text, cwd: "trimmed| secret |student|" in (cwd / "user.txt").read_text(encoding="utf-8"))
-        execute("cli-resource-trim", "ui.console.SystemMain", "1\nadmin\nadmin123\n1\n  New name  \n  lab  \n  D  \n  text  \n0\n0\n", expectation="login", extra_check=lambda text, cwd: "|New name|lab|AVAILABLE|D|text\n" in (cwd / "resource.txt").read_text(encoding="utf-8"))
-        execute("cli-remark-spaces", "ui.console.SystemMain", "1\nstudent\nstudent123\n10\nr1\n2099-01-01 10:00\n2099-01-01 11:00\n  remark with spaces  \n0\n0\n", expectation="accept-date", extra_check=lambda text, cwd: "|PENDING|  remark with spaces  |" in (cwd / "reserve.txt").read_text(encoding="utf-8"))
-        execute("cli-reject-reason-spaces", "ui.console.SystemMain", "1\nadmin\nadmin123\n8\npending\n2\n  reason with spaces  \n0\n0\n", expectation="login", fixtures={"reserve.txt": "pending|r1|student|2026-01-01T09:00|2099-01-01T10:00|2099-01-01T11:00|PENDING|remark\n"}, extra_check=lambda text, cwd: "|REJECT|remark|  reason with spaces  |" in (cwd / "reserve.txt").read_text(encoding="utf-8"))
-        execute("cli-student-admin-actions", "ui.console.SystemMain", "1\nstudent\nstudent123\n3\n4\n8\n9\n13\n0\n0\n", expectation="login", extra_check=lambda text, cwd: text.count("权限不足") >= 5 and "请输入要修改" not in text and "请输入要删除" not in text and "请输入要审核" not in text and "查询条件（" not in text)
-        execute("cli-admin-student-actions", "ui.console.SystemMain", "1\nadmin\nadmin123\n10\n11\n12\n0\n0\n", expectation="login", extra_check=lambda text, cwd: text.count("权限不足") >= 3 and "请输入可预约资源" not in text and "请输入要取消" not in text)
-        execute("cli-malformed-user", "ui.console.SystemMain", "", expectation="startup-error", fixtures={"user.txt": "malformed\n"})
-        execute("cli-malformed-reserve", "ui.console.SystemMain", "", expectation="startup-error", fixtures={"reserve.txt": "bad|r1|student|2026-01-01T09:00|2099-01-01T10:00|2099-01-01T11:00|UNKNOWN|bad\n"})
+            execute("cli-eof-" + name, "app.SystemMain", data)
+        execute("cli-valid-leap-date", "app.SystemMain", "1\nstudent\nstudent123\n4\nr1\n2096-02-29 10:00\n2096-02-29 11:00\nvalid leap day\n0\n0\n", expectation="accept-date")
+        execute("cli-invalid-century-date", "app.SystemMain", "1\nstudent\nstudent123\n4\nr1\n2100-02-29 10:00\n2100-03-01 11:00\ninvalid century day\n0\n0\n")
+        execute("cli-invalid-hour", "app.SystemMain", "1\nstudent\nstudent123\n4\nr1\n2099-01-01 24:00\n2099-01-02 11:00\ninvalid hour\n0\n0\n")
+        execute("cli-login-logout", "app.SystemMain", "1\nstudent\nstudent123\n0\n0\n", expectation="login")
+        execute("cli-password-spaces", "app.SystemMain", "2\n  trimmed  \n secret \n1\n trimmed \n secret \n0\n0\n", expectation="login", extra_check=lambda text, cwd: "trimmed| secret |student|" in (cwd / "user.txt").read_text(encoding="utf-8"))
+        execute("cli-resource-trim", "app.SystemMain", "1\nadmin\nadmin123\n1\n  New name  \n  lab  \n  D  \n  text  \n0\n0\n", expectation="login", extra_check=lambda text, cwd: "|New name|lab|AVAILABLE|D|text\n" in (cwd / "resource.txt").read_text(encoding="utf-8"))
+        execute("cli-remark-spaces", "app.SystemMain", "1\nstudent\nstudent123\n4\nr1\n2099-01-01 10:00\n2099-01-01 11:00\n  remark with spaces  \n0\n0\n", expectation="accept-date", extra_check=lambda text, cwd: "|PENDING|  remark with spaces  |" in (cwd / "reserve.txt").read_text(encoding="utf-8"))
+        execute("cli-reject-reason-spaces", "app.SystemMain", "1\nadmin\nadmin123\n8\npending\n2\n  reason with spaces  \n0\n0\n", expectation="login", fixtures={"reserve.txt": "pending|r1|student|2026-01-01T09:00|2099-01-01T10:00|2099-01-01T11:00|PENDING|remark\n"}, extra_check=lambda text, cwd: "|REJECT|remark|  reason with spaces  |" in (cwd / "reserve.txt").read_text(encoding="utf-8"))
+        execute("cli-student-admin-actions", "app.SystemMain", "1\nstudent\nstudent123\n7\n8\n13\n19\n99\n0\n0\n", expectation="login", extra_check=lambda text, cwd: text.count("无效选项") >= 5 and "权限不足" not in text and not any(label in text for label in ("新增资源", "查询全部资源", "修改资源", "删除资源", "查询全部预约", "按记录 ID 审核预约", "按条件查询预约", "查看全部待审核预约", "资源使用统计", "热门资源排行", "用户预约统计", "预约状态汇总", "查看全部操作日志", "按用户名查询操作日志")))
+        execute("cli-admin-student-actions", "app.SystemMain", "1\nadmin\nadmin123\n17\n18\n19\n0\n0\n", expectation="login", extra_check=lambda text, cwd: text.count("无效选项") >= 3 and "权限不足" not in text and not any(label in text for label in ("查询可预约资源", "提交预约申请", "查询我的预约", "取消我的预约")))
+        execute("cli-malformed-user", "app.SystemMain", "", expectation="startup-error", fixtures={"user.txt": "malformed\n"})
+        execute("cli-malformed-reserve", "app.SystemMain", "", expectation="startup-error", fixtures={"reserve.txt": "bad|r1|student|2026-01-01T09:00|2099-01-01T10:00|2099-01-01T11:00|UNKNOWN|bad\n"})
     (output / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(f"Results: {sum(item['passed'] for item in results)}/{len(results)} passed; {output}")
     return 0 if all(item["passed"] for item in results) else 1

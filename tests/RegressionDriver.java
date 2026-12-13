@@ -469,7 +469,7 @@ public final class RegressionDriver {
 
     private static void expectBusiness(Action action) throws Exception {
         try { action.run(); }
-        catch (common.BusinessException expected) { return; }
+        catch (common.exception.BusinessException expected) { return; }
         throw new AssertionError("Expected a business validation failure");
     }
 

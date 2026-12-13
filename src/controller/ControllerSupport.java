@@ -1,8 +1,8 @@
 package controller;
 import java.util.function.Supplier;
-import common.BusinessException;
-import common.DataAccessException;
 import common.Result;
+import common.exception.BusinessException;
+import common.exception.DataAccessException;
 abstract class ControllerSupport {
     protected <T> Result<T> execute(Supplier<Result<T>> action) {
         try {

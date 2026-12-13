@@ -19,19 +19,19 @@ final class ReserveConsole {
         this.controller = controller;
     }
     void register(ConsoleMenu menu, ConsoleInput input, User user) {
-        menu.add("7", "查询全部预约", ADMIN, controller::requireAdminReserveAccess,
+        menu.add("查询全部预约", ADMIN, controller::requireAdminReserveAccess,
                 () -> show(controller.queryAllReserves(user)));
-        menu.add("8", "按记录 ID 审核预约", ADMIN, controller::requireAdminReserveAccess,
+        menu.add("按记录 ID 审核预约", ADMIN, controller::requireAdminReserveAccess,
                 () -> show(readAndAuditReserve(input, user)));
-        menu.add("9", "按条件查询预约", ADMIN, controller::requireAdminReserveAccess,
+        menu.add("按条件查询预约", ADMIN, controller::requireAdminReserveAccess,
                 () -> show(readAndQueryReserves(input, user)));
-        menu.add("13", "查看全部待审核预约", ADMIN, controller::requireAdminReserveAccess,
+        menu.add("查看全部待审核预约", ADMIN, controller::requireAdminReserveAccess,
                 () -> show(controller.queryPendingReserves(user)));
-        menu.add("10", "提交预约申请", STUDENT, controller::requireStudentAccess,
+        menu.add("提交预约申请", STUDENT, controller::requireStudentAccess,
                 () -> show(readAndSubmitReserve(input, user)));
-        menu.add("11", "查询我的预约", STUDENT, controller::requireStudentAccess,
+        menu.add("查询我的预约", STUDENT, controller::requireStudentAccess,
                 () -> show(controller.queryMyReserves(user)));
-        menu.add("12", "取消我的预约", STUDENT, controller::requireStudentAccess,
+        menu.add("取消我的预约", STUDENT, controller::requireStudentAccess,
                 () -> show(controller.cancelReserve(user,
                         input.readText("请输入要取消的预约记录 ID："))));
     }

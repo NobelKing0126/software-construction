@@ -4,6 +4,10 @@ import java.util.List;
 import java.util.stream.Stream;
 import common.Result;
 import common.annotation.OperationLog;
+import common.exception.BusinessException;
+import common.exception.InvalidResourceStatusException;
+import common.exception.ParameterEmptyException;
+import common.exception.ResourceNotFoundException;
 import dao.DaoFactory;
 import dao.ReserveRecordDao;
 import dao.ResourceDao;
@@ -12,13 +16,9 @@ import entity.User;
 import enums.ResourceStatus;
 import enums.ReserveStatus;
 import enums.UserRole;
-import common.BusinessException;
-import common.InvalidResourceStatusException;
-import common.ParameterEmptyException;
-import common.ResourceNotFoundException;
 import service.ResourceService;
 import utils.TextUtil;
-public class ResourceServiceImpl extends AbstractService implements ResourceService {
+public class ResourceServiceImpl implements ResourceService {
     private static ResourceServiceImpl instance;
     private final ResourceDao resources;
     private final ReserveRecordDao records;
@@ -39,27 +39,27 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
         ensureAdmin(user);
         if (name == null || name.isEmpty())
             throw new ParameterEmptyException("资源名称不能为空。");
-        synchronized (DOMAIN_LOCK) {
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
             String id = generateResourceId();
             CampusResource resource = new CampusResource(id, name, type, ResourceStatus.AVAILABLE, location,
                     description);
             resources.add(resource);
-            persistOrRollback(resources::save, () -> resources.remove(resource));
+            ServiceSupport.persistOrRollback(resources::save, () -> resources.remove(resource));
             return Result.success("资源新增成功，资源 ID：" + id, resource);
         }
     }
     @Override
     public Result<List<CampusResource>> queryAllResources(User user) {
         ensureAdmin(user);
-        synchronized (DOMAIN_LOCK) {
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
             return collectResourceQuery(resources.findAll().stream(),
                     "查询全部资源成功。", "当前没有校园资源。");
         }
     }
     @Override
     public Result<List<CampusResource>> queryAvailableResources(User user) {
-        requireRole(user, "只有学生可以查询可预约资源。", UserRole.STUDENT);
-        synchronized (DOMAIN_LOCK) {
+        ServiceSupport.requireRole(user, "只有学生可以查询可预约资源。", UserRole.STUDENT);
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
             return collectResourceQuery(resources.findAll().stream()
                     .filter(resource -> resource.getStatus() == ResourceStatus.AVAILABLE),
                     "查询可预约资源成功。", "当前没有可预约资源。");
@@ -67,12 +67,13 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
     }
     @Override
     public Result<List<CampusResource>> queryResourcesByName(User user, String keyword) {
-        requireRole(user, "当前账号角色无资源操作权限。", UserRole.ADMIN, UserRole.STUDENT);
+        ServiceSupport.requireRole(user, "当前账号角色无资源操作权限。",
+                UserRole.ADMIN, UserRole.STUDENT);
         boolean admin = user.getRole() == UserRole.ADMIN;
         if (keyword == null || keyword.isEmpty()) {
             throw new ParameterEmptyException("资源名称关键词不能为空。");
         }
-        synchronized (DOMAIN_LOCK) {
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
             return collectResourceQuery(resources.findAll().stream()
                     .filter(resource -> admin || resource.getStatus() == ResourceStatus.AVAILABLE)
                     .filter(resource -> resource.getName().contains(keyword)),
@@ -81,8 +82,9 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
     }
     @Override
     public Result<CampusResource> queryResourceById(User user, String id) {
-        requireRole(user, "当前账号角色无资源操作权限。", UserRole.ADMIN, UserRole.STUDENT);
-        synchronized (DOMAIN_LOCK) {
+        ServiceSupport.requireRole(user, "当前账号角色无资源操作权限。",
+                UserRole.ADMIN, UserRole.STUDENT);
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
             CampusResource resource = resources.findById(id);
             if (resource == null || user.getRole() == UserRole.STUDENT
                     && resource.getStatus() != ResourceStatus.AVAILABLE) {
@@ -94,7 +96,7 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
     @Override
     public void requireResourceForModification(User user, String id) {
         ensureAdmin(user);
-        synchronized (DOMAIN_LOCK) {
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
             requireResource(id, "资源不存在，无法修改。");
         }
     }
@@ -103,7 +105,7 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
     public Result<CampusResource> modifyResource(User user, String id, String name,
             String type, String location, ResourceStatus status) {
         ensureAdmin(user);
-        synchronized (DOMAIN_LOCK) {
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
             CampusResource resource = requireResource(id, "资源不存在，无法修改。");
             if (name == null || name.isEmpty())
                 throw new ParameterEmptyException("资源名称不能为空。");
@@ -119,7 +121,7 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
             resource.setType(type);
             resource.setLocation(location);
             resource.setStatus(status);
-            persistOrRollback(resources::save, () -> {
+            ServiceSupport.persistOrRollback(resources::save, () -> {
                 resource.setName(oldName);
                 resource.setType(oldType);
                 resource.setLocation(oldLocation);
@@ -132,7 +134,7 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
     @OperationLog("删除校园资源")
     public Result<Void> deleteResource(User user, String id) {
         ensureAdmin(user);
-        synchronized (DOMAIN_LOCK) {
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
             CampusResource resource = requireResource(id, "资源不存在，无法删除。");
             if (records.existsPassedByResourceId(id))
                 throw new BusinessException("存在已通过预约，不能删除资源。");
@@ -145,7 +147,7 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
     }
     private Result<List<CampusResource>> collectResourceQuery(
             Stream<CampusResource> stream, String successMsg, String emptyMsg) {
-        return collectQuery(stream.sorted(Comparator.comparing(CampusResource::getId)),
+        return ServiceSupport.collectQuery(stream.sorted(Comparator.comparing(CampusResource::getId)),
                 successMsg, emptyMsg);
     }
     private CampusResource requireResource(String id, String message) {
@@ -157,6 +159,6 @@ public class ResourceServiceImpl extends AbstractService implements ResourceServ
         return TextUtil.uniqueUuid(id -> resources.findById(id) != null);
     }
     private void ensureAdmin(User user) {
-        requireRole(user, "权限不足，仅管理员可以管理校园资源。", UserRole.ADMIN);
+        ServiceSupport.requireRole(user, "权限不足，仅管理员可以管理校园资源。", UserRole.ADMIN);
     }
 }

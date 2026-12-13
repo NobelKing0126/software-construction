@@ -11,6 +11,13 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import common.Result;
 import common.annotation.OperationLog;
+import common.exception.BusinessException;
+import common.exception.DataAccessException;
+import common.exception.InvalidReserveStatusException;
+import common.exception.ParameterEmptyException;
+import common.exception.PermissionDeniedException;
+import common.exception.ResourceNotFoundException;
+import common.exception.ResourceOccupiedException;
 import dao.DaoFactory;
 import dao.ReserveRecordDao;
 import dao.ResourceDao;
@@ -24,17 +31,10 @@ import enums.ReserveQueryField;
 import enums.ReserveStatus;
 import enums.ResourceStatus;
 import enums.UserRole;
-import common.BusinessException;
-import common.DataAccessException;
-import common.InvalidReserveStatusException;
-import common.ParameterEmptyException;
-import common.PermissionDeniedException;
-import common.ResourceNotFoundException;
-import common.ResourceOccupiedException;
 import service.ReserveRecordService;
 import utils.TextUtil;
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
-public class ReserveRecordServiceImpl extends AbstractService implements ReserveRecordService {
+public class ReserveRecordServiceImpl implements ReserveRecordService {
     private static final Map<ReserveQueryField, Function<String, Predicate<ReserveRecord>>>
             QUERY_STRATEGIES = queryStrategies();
     private static ReserveRecordServiceImpl instance;
@@ -52,14 +52,15 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     public void requireStudentAccess(User user) { ensureStudent(user); }
     @Override
     public void requireAdminReserveAccess(User user) {
-        requireRole(user, "权限不足，仅管理员可以审核或查询全部预约。", UserRole.ADMIN);
+        ServiceSupport.requireRole(user, "权限不足，仅管理员可以审核或查询全部预约。",
+                UserRole.ADMIN);
     }
     @Override
     @OperationLog("提交预约申请")
     public Result<ReserveRecord> submitReserve(User user, String resourceId,
             LocalDateTime start, LocalDateTime end, String remark) {
         ensureStudent(user);
-        synchronized (DOMAIN_LOCK) {
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
             validateSubmission(resourceId, start, end);
             String recordId = generateReserveId();
             ReserveRecord record = new ReserveRecord(recordId, resourceId, user.getUsername(),
@@ -71,8 +72,8 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     @Override
     public Result<List<ReserveRecord>> queryMyReserves(User user) {
         ensureStudent(user);
-        synchronized (DOMAIN_LOCK) {
-            return collectQuery(records.findAll().stream()
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
+            return ServiceSupport.collectQuery(records.findAll().stream()
                     .filter(record -> user.getUsername().equals(record.getApplicantUsername())),
                     "查询我的预约成功。", "当前没有预约记录。");
         }
@@ -81,7 +82,7 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     @OperationLog("取消预约")
     public Result<ReserveRecord> cancelReserve(User user, String recordId) {
         ensureStudent(user);
-        synchronized (DOMAIN_LOCK) {
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
             ReserveRecord record = requireRecord(recordId, "预约记录不存在，无法取消。");
             if (!user.getUsername().equals(record.getApplicantUsername())) {
                 throw new PermissionDeniedException("只能取消本人的预约。");
@@ -95,16 +96,16 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     @Override
     public Result<List<ReserveRecord>> queryAllReserves(User user) {
         ensureAdmin(user);
-        synchronized (DOMAIN_LOCK) {
-            return collectQuery(records.findAll().stream(),
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
+            return ServiceSupport.collectQuery(records.findAll().stream(),
                     "查询全部预约成功。", "当前没有预约记录。");
         }
     }
     @Override
     public Result<List<ReserveRecord>> queryPendingReserves(User user) {
         requireAdminReserveAccess(user);
-        synchronized (DOMAIN_LOCK) {
-            return collectQuery(records.findAll().stream()
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
+            return ServiceSupport.collectQuery(records.findAll().stream()
                     .filter(record -> record.getStatus() == ReserveStatus.PENDING),
                     "查询待审核预约成功。", "当前没有待审核预约。");
         }
@@ -114,7 +115,7 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     public Result<ReserveRecord> auditReserve(User user, String recordId, AuditDecision decision,
             String rejectReason) {
         ensureAdmin(user);
-        synchronized (DOMAIN_LOCK) {
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
             ReserveRecord record = requireRecord(recordId, "预约记录不存在，无法审核。");
             if (decision == null) throw new BusinessException("审核决定不能为空。");
             ReserveStatus nextStatus =
@@ -135,7 +136,7 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     @Override
     public Result<List<ReserveRecord>> queryReserves(User user, ReserveQueryField field, String value) {
         ensureAdmin(user);
-        synchronized (DOMAIN_LOCK) {
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
             if (value == null || value.isEmpty()) {
                 throw new ParameterEmptyException("预约查询值不能为空。");
             }
@@ -146,7 +147,8 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
             if (strategy == null) {
                 throw new BusinessException("预约查询条件无效。");
             }
-            return collectQuery(records.findAll().stream().filter(strategy.apply(value)),
+            return ServiceSupport.collectQuery(
+                    records.findAll().stream().filter(strategy.apply(value)),
                     "预约查询成功。", "未找到匹配的预约记录。");
         }
     }
@@ -175,7 +177,7 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     @Override
     public Result<List<ResourceStatDTO>> queryResourceStats(User user) {
         requireAdminReserveAccess(user);
-        synchronized (DOMAIN_LOCK) {
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
             List<ResourceStatDTO> statistics = buildResourceStats().stream()
                     .sorted(Comparator.comparing(ResourceStatDTO::getResourceId))
                     .collect(Collectors.toList());
@@ -188,7 +190,7 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
         if (topN <= 0) {
             throw new BusinessException("TopN 必须为正整数。");
         }
-        synchronized (DOMAIN_LOCK) {
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
             List<ResourceStatDTO> statistics = buildResourceStats().stream()
                     .sorted(Comparator.comparingLong(ResourceStatDTO::getPassCount).reversed()
                             .thenComparing(ResourceStatDTO::getResourceId))
@@ -200,7 +202,7 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     @Override
     public Result<List<UserReserveStatDTO>> queryUserStats(User user) {
         requireAdminReserveAccess(user);
-        synchronized (DOMAIN_LOCK) {
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
             Map<String, List<ReserveRecord>> grouped = records.findAll().stream()
                     .collect(Collectors.groupingBy(ReserveRecord::getApplicantUsername));
             List<UserReserveStatDTO> statistics = grouped.entrySet().stream()
@@ -221,7 +223,7 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     @Override
     public Result<Map<ReserveStatus, Long>> queryStatusSummary(User user) {
         requireAdminReserveAccess(user);
-        synchronized (DOMAIN_LOCK) {
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
             Map<ReserveStatus, Long> counts = countByStatus(records.findAll());
             Map<ReserveStatus, Long> summary = Arrays.stream(ReserveStatus.values())
                     .collect(Collectors.toMap(status -> status,
@@ -272,7 +274,7 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
     }
     private void addAndSaveReserve(ReserveRecord record) {
         records.add(record);
-        persistOrRollback(records::save, () -> records.remove(record));
+        ServiceSupport.persistOrRollback(records::save, () -> records.remove(record));
     }
     private CampusResource requireApprovableResource(ReserveRecord record) {
         CampusResource resource = resources.findById(record.getResourceId());
@@ -363,9 +365,9 @@ public class ReserveRecordServiceImpl extends AbstractService implements Reserve
         }
     }
     private void ensureStudent(User user) {
-        requireRole(user, "权限不足，仅学生可以办理个人预约。", UserRole.STUDENT);
+        ServiceSupport.requireRole(user, "权限不足，仅学生可以办理个人预约。", UserRole.STUDENT);
     }
     private void ensureAdmin(User user) {
-        requireRole(user, "权限不足，仅管理员可以管理校园资源。", UserRole.ADMIN);
+        ServiceSupport.requireRole(user, "权限不足，仅管理员可以管理校园资源。", UserRole.ADMIN);
     }
 }

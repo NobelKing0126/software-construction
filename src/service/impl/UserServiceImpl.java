@@ -2,18 +2,18 @@ package service.impl;
 import java.time.LocalDateTime;
 import common.Result;
 import common.annotation.OperationLog;
+import common.exception.ParameterEmptyException;
+import common.exception.PasswordErrorException;
+import common.exception.UserAlreadyExistsException;
+import common.exception.UserNotFoundException;
 import dao.DaoFactory;
 import dao.UserDao;
 import entity.User;
 import enums.UserRole;
-import common.ParameterEmptyException;
-import common.PasswordErrorException;
-import common.UserAlreadyExistsException;
-import common.UserNotFoundException;
 import service.UserService;
 import utils.TextUtil;
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
-public class UserServiceImpl extends AbstractService implements UserService {
+public class UserServiceImpl implements UserService {
     private static final int MIN_PASSWORD_LENGTH = 6;
     private static UserServiceImpl instance;
     private final UserDao users;
@@ -51,19 +51,20 @@ public class UserServiceImpl extends AbstractService implements UserService {
         if (!isPasswordValid(password)) {
             throw new ParameterEmptyException("密码不能为空且长度不能少于" + MIN_PASSWORD_LENGTH + "位。");
         }
-        synchronized (DOMAIN_LOCK) {
+        synchronized (ServiceSupport.DOMAIN_LOCK) {
             if (users.findByUsername(username) != null) {
                 throw new UserAlreadyExistsException("账号已存在，注册失败。");
             }
             User user = new User(username, password, UserRole.STUDENT, LocalDateTime.now());
             users.add(user);
-            persistOrRollback(users::save, () -> users.remove(user));
+            ServiceSupport.persistOrRollback(users::save, () -> users.remove(user));
             return Result.success("注册成功。", user);
         }
     }
     @Override
     public void requireResourceAccess(User user) {
-        requireRole(user, "当前账号角色无资源操作权限。", UserRole.ADMIN, UserRole.STUDENT);
+        ServiceSupport.requireRole(user, "当前账号角色无资源操作权限。",
+                UserRole.ADMIN, UserRole.STUDENT);
     }
     private boolean isUsernameValid(String username) {
         return !TextUtil.isBlank(username);

@@ -19,21 +19,21 @@ final class ResourceConsole {
         this.controller = controller;
     }
     void register(ConsoleMenu menu, ConsoleInput input, User user) {
-        menu.add("1", "新增资源", ADMIN, controller::requireAdminAccess,
+        menu.add("新增资源", ADMIN, controller::requireAdminAccess,
                 () -> show(readAndAddResource(input, user)));
-        menu.add("1", "查询可预约资源", STUDENT, null,
+        menu.add("查询可预约资源", STUDENT, null,
                 () -> show(controller.queryAvailableResources(user)));
-        menu.add("2", "查询全部资源", ADMIN, controller::requireAdminAccess,
+        menu.add("查询全部资源", ADMIN, controller::requireAdminAccess,
                 () -> show(controller.queryAllResources(user)));
-        menu.add("3", "修改资源", ADMIN, controller::requireAdminAccess,
+        menu.add("修改资源", ADMIN, controller::requireAdminAccess,
                 () -> show(readAndModifyResource(input, user)));
-        menu.add("4", "删除资源", ADMIN, controller::requireAdminAccess,
+        menu.add("删除资源", ADMIN, controller::requireAdminAccess,
                 () -> show(controller.deleteResource(user,
                         input.readText("请输入要删除的资源 ID："))));
-        menu.add("5", "按名称查询资源", BOTH, null,
+        menu.add("按名称查询资源", BOTH, null,
                 () -> show(controller.queryResourcesByName(user,
                         input.readText("请输入资源名称关键词："))));
-        menu.add("6", "按 ID 查询资源", BOTH, null,
+        menu.add("按 ID 查询资源", BOTH, null,
                 () -> show(controller.queryResourceById(user,
                         input.readText("请输入资源 ID："))));
     }

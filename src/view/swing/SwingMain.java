@@ -2,8 +2,8 @@ package view.swing;
 import java.awt.GraphicsEnvironment;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
-import common.util.ThreadPoolUtil;
 import dao.DaoFactory;
+import utils.ThreadPoolUtil;
 // Run with Temurin JDK 8 (1.8.0_504); storage configuration comes from the Java cwd.
 public final class SwingMain {
     private SwingMain() {

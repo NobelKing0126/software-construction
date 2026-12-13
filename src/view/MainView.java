@@ -24,8 +24,8 @@ public final class MainView {
     }
     private ConsoleMenu mainMenu(ConsoleInput input) {
         ConsoleMenu menu = new ConsoleMenu(input, null, "校园资源预约系统", "已退出系统。");
-        menu.add("1", "登录", () -> login(input));
-        menu.add("2", "注册", () -> register(input));
+        menu.add("登录", () -> login(input));
+        menu.add("注册", () -> register(input));
         return menu;
     }
     private void login(ConsoleInput input) {

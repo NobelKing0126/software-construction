@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Properties;
+import enums.StorageType;
 // Configuration is read once per JVM from its working directory. Temurin JDK 8.
 public final class ConfigUtil {
     private static final String CONFIG_FILE = "application.properties";
@@ -13,8 +14,8 @@ public final class ConfigUtil {
     private ConfigUtil() {
     }
     public static String getStorageType() {
-        String value = CONFIG.getProperty("storageType", "file").trim();
-        return "db".equals(value) ? "db" : "file";
+        String value = CONFIG.getProperty("storageType", StorageType.FILE.getCode());
+        return StorageType.fromCode(value).getCode();
     }
     public static Properties load(String fileName) {
         return loadProperties(fileName);

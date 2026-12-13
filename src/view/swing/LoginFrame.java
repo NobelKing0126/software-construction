@@ -13,7 +13,8 @@ import entity.User;
 final class LoginFrame extends JFrame {
     private static final int WINDOW_WIDTH = 430;
     private static final int WINDOW_HEIGHT = 220;
-    private final JPanel content = new JPanel(new BorderLayout(8, 8));
+    private final JPanel content = new JPanel(new BorderLayout(PanelSupport.LAYOUT_GAP,
+            PanelSupport.LAYOUT_GAP));
     private final JTextField username = new JTextField(PanelSupport.MEDIUM_FIELD_COLUMNS);
     private final JPasswordField password = new JPasswordField(PanelSupport.MEDIUM_FIELD_COLUMNS);
     private final JLabel status = new JLabel("请输入账号和密码。");

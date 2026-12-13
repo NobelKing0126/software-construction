@@ -23,6 +23,7 @@ import common.Result;
 import controller.UserController;
 import entity.OperationLogRecord;
 abstract class PanelSupport extends JPanel {
+    static final int LAYOUT_GAP = 8;
     private static final int OUTPUT_WIDTH = 850;
     private static final int OUTPUT_HEIGHT = 260;
     static final int SHORT_FIELD_COLUMNS = 8;
@@ -40,7 +41,7 @@ abstract class PanelSupport extends JPanel {
     private final JTextArea output = new JTextArea();
     protected final JTabbedPane tabs = new JTabbedPane();
     PanelSupport(String title) {
-        super(new BorderLayout(8, 8));
+        super(new BorderLayout(LAYOUT_GAP, LAYOUT_GAP));
         add(new JLabel(title), BorderLayout.NORTH);
         output.setEditable(false);
         output.setLineWrap(true);

@@ -1,13 +1,13 @@
-import common.DataAccessException;
+import common.exception.DataAccessException;
 import dao.DaoFactory;
 import dao.OperationLogDao;
+import dao.file.FileOperationLogDao;
+import dao.file.FileReserveRecordDao;
+import dao.file.FileResourceDao;
+import dao.file.FileUserDao;
 import entity.CampusResource;
 import entity.OperationLogRecord;
 import entity.ReserveRecord;
-import dao.impl.FileOperationLogDao;
-import dao.impl.FileReserveRecordDao;
-import dao.impl.FileResourceDao;
-import dao.impl.FileUserDao;
 import entity.User;
 import enums.ReserveStatus;
 import enums.ResourceStatus;
@@ -119,7 +119,7 @@ public final class Task19StorageCheck {
                 "mysql-user", apply, LocalDateTime.of(2099, 1, 1, 10, 0),
                 LocalDateTime.of(2099, 1, 1, 11, 0), ReserveStatus.PENDING, "数据库备注");
         OperationLogRecord savedLog = new OperationLogRecord("mysql-log", "mysql-user",
-                LocalDateTime.of(2026, 12, 8, 10, 1), "dao.impl.DBUserDao.add",
+                LocalDateTime.of(2026, 12, 8, 10, 1), "dao.jdbc.DBUserDao.add",
                 "数据库写入", "[user=mysql-user, password=***]", "成功", "");
 
         DaoFactory.getUserDao().add(savedUser);
@@ -177,7 +177,7 @@ public final class Task19StorageCheck {
 
         try {
             OperationLogRecord duplicateLog = new OperationLogRecord("mysql-log", "mysql-user",
-                    LocalDateTime.of(2026, 12, 8, 10, 3), "dao.impl.DBUserDao.add",
+                    LocalDateTime.of(2026, 12, 8, 10, 3), "dao.jdbc.DBUserDao.add",
                     "重复日志", "", "失败", "");
             DaoFactory.getOperationLogDao().append(duplicateLog);
             throw new AssertionError("预期重复日志编号失败");

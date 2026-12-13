@@ -13,6 +13,7 @@ import enums.AuditDecision;
 import enums.ReserveQueryField;
 import enums.ResourceStatus;
 final class AdminPanel extends PanelSupport {
+    private static final int DEFAULT_TOP_N = 5;
     private final ResourceController resources = new ResourceController();
     private final ReserveController reserves = new ReserveController();
     private final OperationLogController logs = new OperationLogController();
@@ -116,7 +117,7 @@ final class AdminPanel extends PanelSupport {
     private void statistics(User user) {
         JPanel fields = fields();
         JTextField topN = field(fields, "热门资源 TopN", SHORT_FIELD_COLUMNS);
-        topN.setText("5");
+        topN.setText(String.valueOf(DEFAULT_TOP_N));
         JPanel actions = actions();
         JButton resourceStats = button("资源统计", () -> run(() -> reserves.queryResourceStats(user)));
         JButton hot = button("热门资源", () -> {

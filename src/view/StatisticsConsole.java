@@ -5,11 +5,9 @@ import java.util.EnumSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import common.BusinessException;
 import common.Result;
-import controller.OperationLogController;
+import common.exception.BusinessException;
 import controller.ReserveController;
-import entity.OperationLogRecord;
 import entity.ResourceStatDTO;
 import entity.UserReserveStatDTO;
 import entity.User;
@@ -17,16 +15,17 @@ import enums.ReserveStatus;
 import enums.UserRole;
 // Guide reference code. Target runtime: Temurin JDK 8 (1.8.0_504).
 final class StatisticsConsole {
+    private static final double PERCENT_SCALE = 100;
     private static final Set<UserRole> ADMIN = Collections.unmodifiableSet(EnumSet.of(UserRole.ADMIN));
     private final ReserveController controller = new ReserveController();
     void register(ConsoleMenu menu, ConsoleInput input, User user) {
-        menu.add("14", "资源使用统计", ADMIN, controller::requireAdminReserveAccess,
+        menu.add("资源使用统计", ADMIN, controller::requireAdminReserveAccess,
                 () -> showResourceStats(controller.queryResourceStats(user)));
-        menu.add("15", "热门资源排行", ADMIN, controller::requireAdminReserveAccess,
+        menu.add("热门资源排行", ADMIN, controller::requireAdminReserveAccess,
                 () -> showResourceStats(controller.queryHotResources(user, readTopN(input))));
-        menu.add("16", "用户预约统计", ADMIN, controller::requireAdminReserveAccess,
+        menu.add("用户预约统计", ADMIN, controller::requireAdminReserveAccess,
                 () -> showUserStats(controller.queryUserStats(user)));
-        menu.add("17", "预约状态汇总", ADMIN, controller::requireAdminReserveAccess,
+        menu.add("预约状态汇总", ADMIN, controller::requireAdminReserveAccess,
                 () -> showStatusSummary(controller.queryStatusSummary(user)));
     }
     private int readTopN(ConsoleInput input) {
@@ -51,7 +50,7 @@ final class StatisticsConsole {
             System.out.printf(Locale.ROOT, "%s | %s | %d | %d | %d | %d | %.2f%%%n",
                     item.getResourceId(), item.getResourceName(), item.getTotalApplyCount(),
                     item.getPassCount(), item.getRejectCount(), item.getCancelCount(),
-                    item.getPassRate() * 100);
+                    item.getPassRate() * PERCENT_SCALE);
         }
     }
     private void showUserStats(Result<List<UserReserveStatDTO>> result) {
@@ -73,33 +72,6 @@ final class StatisticsConsole {
         System.out.println("预约状态 | 数量");
         for (Map.Entry<ReserveStatus, Long> entry : result.getData().entrySet()) {
             System.out.printf("%s | %d%n", entry.getKey(), entry.getValue());
-        }
-    }
-}
-
-final class OperationLogConsole {
-    private static final Set<UserRole> ADMIN = Collections.unmodifiableSet(EnumSet.of(UserRole.ADMIN));
-    private final OperationLogController controller = new OperationLogController();
-    void register(ConsoleMenu menu, User user, ConsoleInput input) {
-        menu.add("18", "查看全部操作日志", ADMIN, controller::requireAdminAccess,
-                () -> showLogs(controller.queryAllLogs(user)));
-        menu.add("19", "按用户名查询操作日志", ADMIN, controller::requireAdminAccess,
-                () -> showLogs(controller.queryLogsByUsername(user,
-                        input.readText("请输入查询用户名："))));
-    }
-    private void showLogs(Result<List<OperationLogRecord>> result) {
-        System.out.println(result.getMsg());
-        if (!result.isSuccess()) return;
-        for (OperationLogRecord record : result.getData()) {
-            System.out.println("日志 ID：" + record.getLogId());
-            System.out.println("操作用户：" + record.getUsername());
-            System.out.println("操作时间：" + record.getOperateTime());
-            System.out.println("方法全限定名：" + record.getMethodFullName());
-            System.out.println("操作描述：" + record.getOperationDesc());
-            System.out.println("参数摘要：" + record.getParams());
-            System.out.println("结果摘要：" + record.getResultInfo());
-            System.out.println("异常信息：" + record.getExceptionMsg());
-            System.out.println();
         }
     }
 }

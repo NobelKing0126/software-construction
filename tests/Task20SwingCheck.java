@@ -34,7 +34,7 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
 import common.Result;
-import common.util.ThreadPoolUtil;
+import utils.ThreadPoolUtil;
 import controller.OperationLogController;
 import controller.ReserveController;
 import controller.ResourceController;

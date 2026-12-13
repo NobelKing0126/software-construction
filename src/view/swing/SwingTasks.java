@@ -12,9 +12,9 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingWorker;
 import javax.swing.text.JTextComponent;
-import common.BusinessException;
-import common.DataAccessException;
 import common.Result;
+import common.exception.BusinessException;
+import common.exception.DataAccessException;
 // Controller calls may load files or use JDBC, so every call runs off the event thread.
 final class SwingTasks {
     private SwingTasks() {

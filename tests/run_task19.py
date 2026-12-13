@@ -129,7 +129,7 @@ def main():
                 passed = True
                 continue
             command = [java, "-Dfile.encoding=UTF-8", "-cp", classpath,
-                       "ui.console.SystemMain"]
+                       "app.SystemMain"]
             console = run(command, cwd)
             transcript = console.stdout + console.stderr
             passed = (console.returncode == 0 and "失败" in transcript

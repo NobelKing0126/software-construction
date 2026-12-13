@@ -10,13 +10,16 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import common.annotation.OperationLog;
-import common.util.ObjectReflectUtil;
-import common.util.ThreadPoolUtil;
 import dao.DaoFactory;
 import entity.OperationLogRecord;
 import entity.User;
+import utils.ObjectReflectUtil;
 import utils.TextUtil;
+import utils.ThreadPoolUtil;
 public final class LogAspect {
+    private static final String PASSWORD_FIELD = "password";
+    private static final int USERNAME_ARG_INDEX = 0;
+    private static final int PASSWORD_ARG_INDEX = 1;
     private LogAspect() {
     }
     public static Object invoke(Object target, Method method, Object[] args, User currentUser)
@@ -42,8 +45,9 @@ public final class LogAspect {
     public static <T> T proxy(Class<T> type, T target) {
         return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
                 (proxy, method, args) -> {
-                    User user = args != null && args.length > 0 && args[0] instanceof User
-                            ? (User) args[0] : null;
+                    User user = args != null && args.length > USERNAME_ARG_INDEX
+                            && args[USERNAME_ARG_INDEX] instanceof User
+                            ? (User) args[USERNAME_ARG_INDEX] : null;
                     return invoke(target, method, args, user);
                 });
     }
@@ -52,7 +56,7 @@ public final class LogAspect {
         try {
             boolean authentication = annotation.authentication();
             List<String> secrets = collectSecrets(args, currentUser, result, authentication);
-            String username = authentication ? (String) args[0]
+            String username = authentication ? (String) args[USERNAME_ARG_INDEX]
                     : currentUser == null ? null : currentUser.getUsername();
             if (TextUtil.isBlank(username)) username = "未登录";
             final OperationLogRecord record = new OperationLogRecord(
@@ -72,8 +76,8 @@ public final class LogAspect {
     private static List<String> collectSecrets(Object[] args, User currentUser,
             Object result, boolean authentication) {
         List<String> secrets = new ArrayList<String>();
-        if (authentication && args != null && args.length > 1)
-            addSecret(secrets, (String) args[1]);
+        if (authentication && args != null && args.length > PASSWORD_ARG_INDEX)
+            addSecret(secrets, (String) args[PASSWORD_ARG_INDEX]);
         if (currentUser != null) addSecret(secrets, currentUser.getPassword());
         if (args != null) {
             for (Object arg : args) {
@@ -97,14 +101,15 @@ public final class LogAspect {
         if (args != null) {
             for (int i = 0; i < args.length; i++) {
                 if (i > 0) text.append(", ");
-                text.append(authentication && i == 1 ? "password=***" : formatValue(args[i]));
+                text.append(authentication && i == PASSWORD_ARG_INDEX
+                        ? "password=***" : formatValue(args[i]));
             }
         }
         return text.append(']').toString();
     }
     private static String formatValue(Object value) {
         return value == null ? "null"
-                : ObjectReflectUtil.objectToString(value, Collections.singleton("password"));
+                : ObjectReflectUtil.objectToString(value, Collections.singleton(PASSWORD_FIELD));
     }
     private static String stackTrace(Throwable error) {
         StringWriter text = new StringWriter();
