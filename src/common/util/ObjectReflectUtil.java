@@ -1,5 +1,4 @@
 package common.util;
-
 import java.beans.Introspector;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -10,24 +9,25 @@ import java.time.temporal.TemporalAccessor;
 import java.util.Date;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
-
 // Target runtime: Temurin JDK 8 (1.8.0_504).
 public final class ObjectReflectUtil {
     private static final int MAX_DEPTH = 4;
-
     private ObjectReflectUtil() {
     }
-
     public static String objectToString(Object obj) {
+        return objectToString(obj, java.util.Collections.<String>emptySet());
+    }
+    public static String objectToString(Object obj, Set<String> maskedFields) {
         if (obj == null) {
             return "";
         }
-        return describe(obj, new IdentityHashMap<Object, Boolean>(), 0);
+        return describe(obj, maskedFields, new IdentityHashMap<Object, Boolean>(), 0);
     }
-
-    private static String describe(Object value, IdentityHashMap<Object, Boolean> visiting, int depth) {
+    private static String describe(Object value, Set<String> maskedFields,
+            IdentityHashMap<Object, Boolean> visiting, int depth) {
         if (value == null) {
             return "null";
         }
@@ -55,12 +55,13 @@ public final class ObjectReflectUtil {
                 }
                 first = false;
                 result.append(entry.getKey()).append('=');
-                if ("password".equalsIgnoreCase(entry.getKey())) {
+                if (maskedFields.contains(entry.getKey())) {
                     result.append("***");
                     continue;
                 }
                 try {
-                    result.append(describe(entry.getValue().invoke(value), visiting, depth + 1));
+                    result.append(describe(entry.getValue().invoke(value), maskedFields,
+                            visiting, depth + 1));
                 } catch (IllegalAccessException | InvocationTargetException | RuntimeException failure) {
                     return safeFallback(value);
                 }
@@ -72,19 +73,18 @@ public final class ObjectReflectUtil {
             visiting.remove(value);
         }
     }
-
     private static String safeFallback(Object value) {
         try {
             if (value.getClass().getMethod("toString").getDeclaringClass() == Object.class
                     && value.getClass().getMethod("hashCode").getDeclaringClass() == Object.class) {
-                return value.toString();
+                return value.getClass().getName() + "@"
+                        + Integer.toHexString(System.identityHashCode(value));
             }
         } catch (ReflectiveOperationException | RuntimeException ignored) {
             // An unverified toString may contain credentials or throw another exception.
         }
         return "<" + value.getClass().getSimpleName() + ": unreadable>";
     }
-
     private static Map<String, Method> getters(Class<?> type) {
         Map<String, Method> selected = new TreeMap<String, Method>();
         for (Method method : type.getMethods()) {
@@ -108,7 +108,6 @@ public final class ObjectReflectUtil {
         }
         return selected;
     }
-
     public static <T> T copyProperties(Object source, Class<T> targetCls) {
         if (source == null || targetCls == null) {
             throw new IllegalArgumentException("复制对象和目标类型不能为空。");
@@ -137,7 +136,6 @@ public final class ObjectReflectUtil {
         }
         return target;
     }
-
     private static Method matchingSetter(Class<?> type, String property, Class<?> sourceType) {
         String name = "set" + Character.toUpperCase(property.charAt(0)) + property.substring(1);
         Method exact = null;
@@ -167,7 +165,6 @@ public final class ObjectReflectUtil {
         }
         return exact != null ? exact : ambiguous ? null : compatible;
     }
-
     private static Class<?> boxed(Class<?> type) {
         if (type == boolean.class) return Boolean.class;
         if (type == byte.class) return Byte.class;
@@ -179,7 +176,6 @@ public final class ObjectReflectUtil {
         if (type == char.class) return Character.class;
         return type;
     }
-
     public static boolean isAllFieldNull(Object obj) {
         if (obj == null) {
             return true;

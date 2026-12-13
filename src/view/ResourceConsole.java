@@ -1,58 +1,43 @@
 package view;
-
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.Set;
 import common.Result;
 import controller.ResourceController;
 import entity.CampusResource;
 import entity.User;
 import enums.ResourceStatus;
 import enums.UserRole;
-
 final class ResourceConsole {
+    private static final Set<UserRole> ADMIN = Collections.unmodifiableSet(EnumSet.of(UserRole.ADMIN));
+    private static final Set<UserRole> STUDENT =
+            Collections.unmodifiableSet(EnumSet.of(UserRole.STUDENT));
+    private static final Set<UserRole> BOTH = Collections.unmodifiableSet(
+            EnumSet.of(UserRole.ADMIN, UserRole.STUDENT));
     private final ResourceController controller;
-
     ResourceConsole(ResourceController controller) {
         this.controller = controller;
     }
-
-    boolean handleChoice(ConsoleInput input, User user, String choice) {
-        if ("2".equals(choice) || "3".equals(choice) || "4".equals(choice)) {
-            Result<Void> access = controller.requireAdminAccess(user);
-            if (!access.isSuccess()) {
-                ConsoleOutput.showResult(access);
-                return true;
-            }
-        }
-
-        Result<?> result;
-        switch (choice) {
-            case "1":
-                result = user.getRole() == UserRole.ADMIN
-                        ? readAndAddResource(input, user)
-                        : controller.queryAvailableResources(user);
-                break;
-            case "2":
-                result = controller.queryAllResources(user);
-                break;
-            case "3":
-                result = readAndModifyResource(input, user);
-                break;
-            case "4":
-                result = controller.deleteResource(user, input.readText("请输入要删除的资源 ID："));
-                break;
-            case "5":
-                result = controller.queryResourcesByName(user,
-                        input.readText("请输入资源名称关键词："));
-                break;
-            case "6":
-                result = controller.queryResourceById(user, input.readText("请输入资源 ID："));
-                break;
-            default:
-                return false;
-        }
-        ConsoleOutput.showResult(result);
-        return true;
+    void register(ConsoleMenu menu, ConsoleInput input, User user) {
+        menu.add("1", "新增资源", ADMIN, controller::requireAdminAccess,
+                () -> show(readAndAddResource(input, user)));
+        menu.add("1", "查询可预约资源", STUDENT, null,
+                () -> show(controller.queryAvailableResources(user)));
+        menu.add("2", "查询全部资源", ADMIN, controller::requireAdminAccess,
+                () -> show(controller.queryAllResources(user)));
+        menu.add("3", "修改资源", ADMIN, controller::requireAdminAccess,
+                () -> show(readAndModifyResource(input, user)));
+        menu.add("4", "删除资源", ADMIN, controller::requireAdminAccess,
+                () -> show(controller.deleteResource(user,
+                        input.readText("请输入要删除的资源 ID："))));
+        menu.add("5", "按名称查询资源", BOTH, null,
+                () -> show(controller.queryResourcesByName(user,
+                        input.readText("请输入资源名称关键词："))));
+        menu.add("6", "按 ID 查询资源", BOTH, null,
+                () -> show(controller.queryResourceById(user,
+                        input.readText("请输入资源 ID："))));
     }
-
+    private void show(Result<?> result) { ConsoleOutput.showResult(result); }
     private Result<CampusResource> readAndAddResource(ConsoleInput input, User user) {
         String name = input.readText("请输入资源名称：");
         String type = input.readText("请输入资源类型：");
@@ -60,7 +45,6 @@ final class ResourceConsole {
         String description = input.readText("请输入资源描述：");
         return controller.addResource(user, name, type, location, description);
     }
-
     private Result<?> readAndModifyResource(ConsoleInput input, User user) {
         String id = input.readText("请输入要修改的资源 ID：");
         Result<Void> check = controller.requireResourceForModification(user, id);

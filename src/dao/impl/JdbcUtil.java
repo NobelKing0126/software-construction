@@ -1,37 +1,40 @@
 package dao.impl;
-
 import common.DataAccessException;
-import utils.ConfigUtil;
-
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
-
 // JDBC connection and safe error messages. Compiled with Temurin JDK 8.
-final class JdbcUtil {
+public final class JdbcUtil {
+    public static final class Settings {
+        private final String driver;
+        private final String url;
+        private final String user;
+        private final String password;
+        public Settings(String driver, String url, String user, String password) {
+            this.driver = driver == null ? "" : driver.trim();
+            this.url = url == null ? "" : url.trim();
+            this.user = user == null ? "" : user.trim();
+            this.password = password == null ? "" : password;
+        }
+    }
     private JdbcUtil() {
     }
-
-    static Connection open() {
-        String driver = ConfigUtil.get("db.driver").trim();
-        String url = ConfigUtil.get("db.url").trim();
-        String user = ConfigUtil.get("db.user").trim();
-        if (driver.isEmpty() || url.isEmpty() || user.isEmpty()) {
-            throw new DataAccessException("数据库连接失败：配置不完整，请管理员检查 application.properties。", null);
+    public static Connection open(Settings settings) {
+        if (settings.driver.isEmpty() || settings.url.isEmpty() || settings.user.isEmpty()) {
+            throw new DataAccessException("数据库连接失败：连接参数不完整。", null);
         }
         try {
-            Class.forName(driver);
+            Class.forName(settings.driver);
         } catch (ClassNotFoundException e) {
-            throw new DataAccessException("数据库驱动加载失败，请管理员检查 JDBC 驱动。", e);
+            throw new DataAccessException("数据库驱动加载失败。", e);
         }
         try {
-            return DriverManager.getConnection(url, user, ConfigUtil.get("db.password"));
+            return DriverManager.getConnection(settings.url, settings.user, settings.password);
         } catch (SQLException e) {
             throw failure("连接", e);
         }
     }
-
-    static DataAccessException failure(String operation, Throwable cause) {
+    public static DataAccessException failure(String operation, Throwable cause) {
         Throwable safeCause;
         if (cause instanceof SQLException) {
             SQLException sql = (SQLException) cause;
@@ -43,6 +46,6 @@ final class JdbcUtil {
         } else {
             safeCause = new IllegalStateException("数据库记录或操作格式无效。");
         }
-        return new DataAccessException("数据库" + operation + "失败，请管理员检查数据库服务、表结构和配置。", safeCause);
+        return new DataAccessException("数据库" + operation + "失败，请管理员检查连接、表结构和数据。", safeCause);
     }
 }

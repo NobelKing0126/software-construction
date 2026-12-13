@@ -1,9 +1,7 @@
 package service.impl;
-
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-
 import common.ParameterEmptyException;
 import common.Result;
 import common.util.ThreadPoolUtil;
@@ -13,26 +11,22 @@ import entity.OperationLogRecord;
 import entity.User;
 import enums.UserRole;
 import service.OperationLogService;
-
+import utils.TextUtil;
 // Target runtime: Temurin JDK 8 (1.8.0_504).
 public final class OperationLogServiceImpl extends AbstractService implements OperationLogService {
-    private static final OperationLogServiceImpl INSTANCE = new OperationLogServiceImpl();
-
+    private static OperationLogServiceImpl instance;
     private final OperationLogDao logs;
-
     private OperationLogServiceImpl() {
         logs = DaoFactory.getOperationLogDao();
     }
-
-    public static OperationLogServiceImpl getInstance() {
-        return INSTANCE;
+    public static synchronized OperationLogServiceImpl getInstance() {
+        if (instance == null) instance = new OperationLogServiceImpl();
+        return instance;
     }
-
     @Override
     public void requireAdminAccess(User user) {
         requireRole(user, "权限不足，仅管理员可以查询操作日志。", UserRole.ADMIN);
     }
-
     @Override
     public Result<List<OperationLogRecord>> queryAllLogs(User user) {
         requireAdminAccess(user);
@@ -43,7 +37,6 @@ public final class OperationLogServiceImpl extends AbstractService implements Op
                 .sorted(Comparator.comparing(OperationLogRecord::getOperateTime).reversed()),
                 "查询全部操作日志成功。", "当前没有操作日志。");
     }
-
     @Override
     public Result<List<OperationLogRecord>> queryLogsByUsername(User user, String username) {
         requireAdminAccess(user);
@@ -51,7 +44,7 @@ public final class OperationLogServiceImpl extends AbstractService implements Op
             return Result.fail("操作日志尚未写入完成，请稍后重试。");
         }
         String queryUsername = Optional.ofNullable(username)
-                .filter(value -> !value.trim().isEmpty())
+                .filter(value -> !TextUtil.isBlank(value))
                 .orElseThrow(() -> new ParameterEmptyException("查询用户名不能为空。"));
         return collectQuery(logs.findAll().stream()
                 .filter(record -> queryUsername.equals(record.getUsername()))
