@@ -11,6 +11,10 @@ public final class SwingMain {
     public static void main(String[] args) {
         if (!initialize()) return;
         initializeShutdownHook();
+        if (args.length == 0 || !"--classic".equals(args[0])) {
+            SwingUtilities.invokeLater(() -> new CampusLogin().setVisible(true));
+            return;
+        }
         launchWindow();
     }
     private static boolean initialize() {
