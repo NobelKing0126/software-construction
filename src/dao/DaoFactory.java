@@ -18,7 +18,11 @@ import java.util.Properties;
 import java.util.function.Supplier;
 
 /**
- * Storage-specific DAO registry. Temurin JDK 8.
+ * DAO 注册与获取工厂。
+ * <p>
+ * 工厂按 {@link StorageType} 维护 DAO 类型到供应器的映射，并根据 {@code application.properties}
+ * 中的 {@code storageType} 选择文件或 JDBC 实现。具体实例由各 DAO 实现类的单例方法创建。
+ * 当前源码按 Temurin JDK 8（1.8.0_504）编译和验证。
  */
 public final class DaoFactory {
     private static final Map<StorageType, Map<Class<?>, Supplier<?>>> REGISTRY =
@@ -39,25 +43,56 @@ public final class DaoFactory {
         register(StorageType.DB, OperationLogDao.class, () -> DBOperationLogDao.getInstance(jdbc));
     }
 
+    /**
+     * 工具类禁止外部实例化。
+     */
     private DaoFactory() {
     }
 
+    /**
+     * 获取当前存储配置对应的用户 DAO。
+     *
+     * @return 用户 DAO 实例
+     */
     public static UserDao getUserDao() {
         return getDao(UserDao.class);
     }
 
+    /**
+     * 获取当前存储配置对应的校园资源 DAO。
+     *
+     * @return 校园资源 DAO 实例
+     */
     public static ResourceDao getResourceDao() {
         return getDao(ResourceDao.class);
     }
 
+    /**
+     * 获取当前存储配置对应的预约记录 DAO。
+     *
+     * @return 预约记录 DAO 实例
+     */
     public static ReserveRecordDao getReserveRecordDao() {
         return getDao(ReserveRecordDao.class);
     }
 
+    /**
+     * 获取当前存储配置对应的操作日志 DAO。
+     *
+     * @return 操作日志 DAO 实例
+     */
     public static OperationLogDao getOperationLogDao() {
         return getDao(OperationLogDao.class);
     }
 
+    /**
+     * 按 DAO 接口类型获取当前存储配置对应的实现。
+     *
+     * @param type DAO 接口类型
+     * @param <T> DAO 接口类型
+     * @return DAO 实例
+     * @throws IllegalArgumentException 当前存储类型下未注册该 DAO 类型时抛出
+     */
     public static <T> T getDao(Class<T> type) {
         Map<Class<?>, Supplier<?>> storage =
                 REGISTRY.get(StorageType.fromCode(ConfigUtil.getStorageType()));
@@ -66,6 +101,14 @@ public final class DaoFactory {
         return type.cast(supplier.get());
     }
 
+    /**
+     * 为指定存储类型注册或替换 DAO 供应器。
+     *
+     * @param storage 存储类型
+     * @param type DAO 接口类型
+     * @param supplier DAO 实例供应器
+     * @param <T> DAO 接口类型
+     */
     public static synchronized <T> void register(StorageType storage, Class<T> type,
                                                  Supplier<? extends T> supplier) {
         REGISTRY.computeIfAbsent(storage, key -> new HashMap<>())

@@ -11,6 +11,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * 基于 {@code operation_log.txt} 的追加式操作日志 DAO。
+ * <p>
+ * 首次获取单例时读取并校验全部日志；加载失败或持久化追加失败后，DAO 会将异常保存为
+ * 不可用状态，后续读取和追加继续抛出该异常。追加成功时先写文件末尾，再同步内存集合。
+ */
 public final class FileOperationLogDao extends CachedOperationLogDao {
     private static final String FILE_NAME = "operation_log.txt";
     private static final String INVALID = "操作日志记录格式错误，未写入日志。";
@@ -23,15 +29,28 @@ public final class FileOperationLogDao extends CachedOperationLogDao {
     private static final int DESCRIPTION = 4, PARAMS = 5, RESULT = 6, EXCEPTION = 7;
     private static FileOperationLogDao instance;
 
+    /**
+     * 加载操作日志文件并创建内存快照。
+     */
     private FileOperationLogDao() {
         super(load());
     }
 
+    /**
+     * 获取文件操作日志 DAO 的线程安全懒加载单例。
+     *
+     * @return 全局共享的文件操作日志 DAO 实例
+     */
     public static synchronized FileOperationLogDao getInstance() {
         if (instance == null) instance = new FileOperationLogDao();
         return instance;
     }
 
+    /**
+     * 读取操作日志文件并校验编号唯一性。
+     *
+     * @return 加载成功或包含失败异常的日志快照
+     */
     private static Snapshot load() {
         try {
             List<OperationLogRecord> records = new ArrayList<>();
@@ -51,6 +70,14 @@ public final class FileOperationLogDao extends CachedOperationLogDao {
         }
     }
 
+    /**
+     * 解析一行操作日志文本。
+     *
+     * @param line 已按转义规则编码的单行日志
+     * @return 解析并校验后的操作日志记录
+     * @throws IllegalArgumentException 字段数量、必填字段或记录校验无效时抛出
+     * @throws java.time.format.DateTimeParseException 操作时间格式无效时抛出
+     */
     private static OperationLogRecord parse(String line) {
         String[] fields = TextUtil.splitRecord(line, true);
         if (fields.length != FIELD_COUNT || fields[OPERATE_TIME] == null) {
@@ -65,6 +92,12 @@ public final class FileOperationLogDao extends CachedOperationLogDao {
         return record;
     }
 
+    /**
+     * 将操作日志记录编码为一行文本。
+     *
+     * @param record 待编码的操作日志记录
+     * @return 使用转义规则连接八个字段后的单行文本
+     */
     private static String format(OperationLogRecord record) {
         return TextUtil.joinRecord(true, record.getLogId(), record.getUsername(),
                 record.getOperateTime().toString(), record.getMethodFullName(),
@@ -72,6 +105,9 @@ public final class FileOperationLogDao extends CachedOperationLogDao {
                 record.getExceptionMsg());
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void append(OperationLogRecord record) {
         appendRecord(record, INVALID, INVALID,
