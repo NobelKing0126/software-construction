@@ -7,7 +7,6 @@ import enums.ReserveQueryField;
 import enums.ResourceStatus;
 import utils.TextUtil;
 
-import java.io.Serial;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.Scanner;
@@ -24,7 +23,7 @@ public final class ConsoleInput {
     private static String statusOptions() {
         StringBuilder options = new StringBuilder();
         for (ResourceStatus status : ResourceStatus.values()) {
-            options.append(options.isEmpty() ? "" : "、").append(status.name());
+            options.append(options.length() == 0 ? "" : "、").append(status.name());
         }
         return options.toString();
     }
@@ -93,7 +92,6 @@ public final class ConsoleInput {
     }
 
     static final class EndOfInputException extends RuntimeException {
-        @Serial
         private static final long serialVersionUID = 1L;
     }
 }

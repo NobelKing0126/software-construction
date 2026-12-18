@@ -49,7 +49,7 @@ public final class TextUtil {
         for (int i = 0; i < line.length(); i++) {
             char character = line.charAt(i);
             if (escaped) {
-                if (nullMarker && character == '0' && field.isEmpty()) {
+                if (nullMarker && character == '0' && field.length() == 0) {
                     nullValue = true;
                 } else if (character == 'r') field.append('\r');
                 else if (character == 'n') field.append('\n');

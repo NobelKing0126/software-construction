@@ -29,7 +29,8 @@ public final class JdbcUtil {
 
     public static DataAccessException failure(String operation, Throwable cause) {
         Throwable safeCause;
-        if (cause instanceof SQLException sql) {
+        if (cause instanceof SQLException) {
+            SQLException sql = (SQLException) cause;
             String state = sql.getSQLState();
             if (state == null || !state.matches("[0-9A-Z]{5}")) {
                 state = "unknown";

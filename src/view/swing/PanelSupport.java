@@ -128,7 +128,8 @@ abstract class PanelSupport extends JPanel {
         Object data = result.getData();
         if (!result.isSuccess() || data == null) {
             output.setText(result.getMsg());
-        } else if (data instanceof List<?> entries) {
+        } else if (data instanceof List<?>) {
+            List<?> entries = (List<?>) data;
             if (entries.isEmpty()) output.setText(result.getMsg() + "\n（无记录）");
             else {
                 StringBuilder lines = new StringBuilder();
