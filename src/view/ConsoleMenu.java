@@ -1,45 +1,40 @@
 package view;
 
+import common.Result;
+import common.exception.BusinessException;
+import entity.User;
+import enums.UserRole;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
-import common.Result;
-import common.exception.BusinessException;
-import entity.User;
-import enums.UserRole;
+
 final class ConsoleMenu {
     static final String EXIT_KEY = "0";
-    static final class Item {
-        private final String label;
-        private final Function<User, Result<Void>> accessGuard;
-        private final Runnable action;
-        private Item(String label, Function<User, Result<Void>> accessGuard, Runnable action) {
-            this.label = label;
-            this.accessGuard = accessGuard;
-            this.action = action;
-        }
-    }
     private final ConsoleInput input;
     private final User user;
     private final String title, exitMessage;
-    private final List<Item> visibleItems = new ArrayList<Item>();
+    private final List<Item> visibleItems = new ArrayList<>();
     ConsoleMenu(ConsoleInput input, User user, String title, String exitMessage) {
         this.input = input;
         this.user = user;
         this.title = title;
         this.exitMessage = exitMessage;
     }
+
     void add(String label, Runnable action) {
-        add(label, Collections.<UserRole>emptySet(), null, action);
+        add(label, Collections.emptySet(), null, action);
     }
+
     void add(String label, Set<UserRole> roles,
-            Function<User, Result<Void>> guard, Runnable action) {
+             Function<User, Result<Void>> guard, Runnable action) {
         if (roles.isEmpty() || user != null && roles.contains(user.getRole())) {
             visibleItems.add(new Item(label, guard, action));
         }
     }
+
     void run() {
         while (true) {
             render();
@@ -59,6 +54,7 @@ final class ConsoleMenu {
             }
         }
     }
+
     private void execute(String choice) {
         int index;
         try {
@@ -80,6 +76,7 @@ final class ConsoleMenu {
         }
         item.action.run();
     }
+
     private void render() {
         System.out.println(title);
         for (int i = 0; i < visibleItems.size(); i++) {
@@ -87,5 +84,17 @@ final class ConsoleMenu {
         }
         System.out.println(EXIT_KEY + ". 退出");
         System.out.print("请选择：");
+    }
+
+    static final class Item {
+        private final String label;
+        private final Function<User, Result<Void>> accessGuard;
+        private final Runnable action;
+
+        private Item(String label, Function<User, Result<Void>> accessGuard, Runnable action) {
+            this.label = label;
+            this.accessGuard = accessGuard;
+            this.action = action;
+        }
     }
 }

@@ -1,13 +1,16 @@
 package view;
-import java.util.Collections;
-import java.util.EnumSet;
-import java.util.Set;
+
 import common.Result;
 import controller.ResourceController;
 import entity.CampusResource;
 import entity.User;
 import enums.ResourceStatus;
 import enums.UserRole;
+
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.Set;
+
 final class ResourceConsole {
     private static final Set<UserRole> ADMIN = Collections.unmodifiableSet(EnumSet.of(UserRole.ADMIN));
     private static final Set<UserRole> STUDENT =
@@ -15,9 +18,11 @@ final class ResourceConsole {
     private static final Set<UserRole> BOTH = Collections.unmodifiableSet(
             EnumSet.of(UserRole.ADMIN, UserRole.STUDENT));
     private final ResourceController controller;
+
     ResourceConsole(ResourceController controller) {
         this.controller = controller;
     }
+
     void register(ConsoleMenu menu, ConsoleInput input, User user) {
         menu.add("新增资源", ADMIN, controller::requireAdminAccess,
                 () -> show(readAndAddResource(input, user)));
@@ -37,7 +42,11 @@ final class ResourceConsole {
                 () -> show(controller.queryResourceById(user,
                         input.readText("请输入资源 ID："))));
     }
-    private void show(Result<?> result) { ConsoleOutput.showResult(result); }
+
+    private void show(Result<?> result) {
+        ConsoleOutput.showResult(result);
+    }
+
     private Result<CampusResource> readAndAddResource(ConsoleInput input, User user) {
         String name = input.readText("请输入资源名称：");
         String type = input.readText("请输入资源类型：");
@@ -45,6 +54,7 @@ final class ResourceConsole {
         String description = input.readText("请输入资源描述：");
         return controller.addResource(user, name, type, location, description);
     }
+
     private Result<?> readAndModifyResource(ConsoleInput input, User user) {
         String id = input.readText("请输入要修改的资源 ID：");
         Result<Void> check = controller.requireResourceForModification(user, id);
@@ -54,7 +64,7 @@ final class ResourceConsole {
         String name = input.readText("请输入新的资源名称：");
         String type = input.readText("请输入新的资源类型：");
         String location = input.readText("请输入新的资源位置：");
-        ResourceStatus status = input.readResourceStatus("请输入新的资源状态：");
+        ResourceStatus status = input.readResourceStatus();
         return controller.modifyResource(user, id, name, type, location, status);
     }
 }

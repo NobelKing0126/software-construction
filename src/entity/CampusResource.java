@@ -15,7 +15,7 @@ public class CampusResource {
     }
 
     public CampusResource(String id, String name, String type, ResourceStatus status,
-            String location, String description) {
+                          String location, String description) {
         this.id = id;
         this.name = name;
         this.type = type;

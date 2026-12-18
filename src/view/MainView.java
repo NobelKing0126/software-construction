@@ -1,17 +1,21 @@
 package view;
-import java.util.Scanner;
+
 import common.Result;
 import controller.ReserveController;
 import controller.ResourceController;
 import controller.UserController;
 import entity.User;
 import enums.UserRole;
+
+import java.util.Scanner;
+
 public final class MainView {
     private final UserController users = new UserController();
     private final ResourceConsole resources = new ResourceConsole(new ResourceController());
     private final ReserveConsole reserves = new ReserveConsole(new ReserveController());
     private final StatisticsConsole statistics = new StatisticsConsole();
     private final OperationLogConsole logs = new OperationLogConsole();
+
     public void start() {
         try (Scanner scanner = new Scanner(System.in)) {
             ConsoleInput input = new ConsoleInput(scanner);
@@ -22,12 +26,14 @@ public final class MainView {
             }
         }
     }
+
     private ConsoleMenu mainMenu(ConsoleInput input) {
         ConsoleMenu menu = new ConsoleMenu(input, null, "校园资源预约系统", "已退出系统。");
         menu.add("登录", () -> login(input));
         menu.add("注册", () -> register(input));
         return menu;
     }
+
     private void login(ConsoleInput input) {
         String username = input.readText("请输入账号：");
         String password = input.readPassword("请输入密码：");
@@ -51,6 +57,7 @@ public final class MainView {
         logs.register(menu, user, input);
         menu.run();
     }
+
     private void register(ConsoleInput input) {
         String username = input.readText("请输入注册账号：");
         String password = input.readPassword("请输入注册密码：");

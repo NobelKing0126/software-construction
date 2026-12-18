@@ -1,16 +1,20 @@
 package view;
-import java.util.Collections;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Set;
+
 import common.Result;
 import controller.OperationLogController;
 import entity.OperationLogRecord;
 import entity.User;
 import enums.UserRole;
+
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
 final class OperationLogConsole {
     private static final Set<UserRole> ADMIN = Collections.unmodifiableSet(EnumSet.of(UserRole.ADMIN));
     private final OperationLogController controller = new OperationLogController();
+
     void register(ConsoleMenu menu, User user, ConsoleInput input) {
         menu.add("查看全部操作日志", ADMIN, controller::requireAdminAccess,
                 () -> showLogs(controller.queryAllLogs(user)));
@@ -18,6 +22,7 @@ final class OperationLogConsole {
                 () -> showLogs(controller.queryLogsByUsername(user,
                         input.readText("请输入查询用户名："))));
     }
+
     private void showLogs(Result<List<OperationLogRecord>> result) {
         System.out.println(result.getMsg());
         if (!result.isSuccess()) return;

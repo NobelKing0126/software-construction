@@ -1,25 +1,24 @@
 package utils;
+
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AccessDeniedException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
+import java.nio.file.*;
 import java.util.ArrayList;
 import java.util.List;
+
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public final class FileUtil {
     private FileUtil() {
     }
+
     public static List<String> readLines(String fileName) throws IOException {
         Path file = Paths.get(fileName);
         if (!Files.exists(file)) {
             Files.createFile(file);
         }
-        List<String> lines = new ArrayList<String>();
+        List<String> lines = new ArrayList<>();
         try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             String line;
             while ((line = reader.readLine()) != null) {
@@ -28,6 +27,7 @@ public final class FileUtil {
         }
         return lines;
     }
+
     public static void writeLines(String fileName, List<String> lines) throws IOException {
         Path target = Paths.get(fileName).toAbsolutePath();
         // 原子替换也必须尊重目标文件的只读属性。
@@ -53,6 +53,7 @@ public final class FileUtil {
             throw e;
         }
     }
+
     public static void appendLine(String fileName, String line) throws IOException {
         Path file = Paths.get(fileName);
         if (Files.notExists(file)) {
@@ -68,9 +69,10 @@ public final class FileUtil {
             writer.newLine();
         }
     }
+
     public static boolean endsWithLineBreak(Path file) throws IOException {
         try (java.nio.channels.SeekableByteChannel channel =
-                Files.newByteChannel(file, java.nio.file.StandardOpenOption.READ)) {
+                     Files.newByteChannel(file, java.nio.file.StandardOpenOption.READ)) {
             if (channel.size() == 0) {
                 return false;
             }

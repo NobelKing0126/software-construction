@@ -48,7 +48,7 @@ public class UserServiceImpl implements UserService {
 
 这段声明中的完整类名是 `service.impl.UserServiceImpl`。`service.impl` 与 `service` 是不同包；子包不会自动继承父包的访问权限。`import service.UserService` 不会创建一个 Service 对象，也不是把另一个文件的源码复制进来。
 
-本项目按包组织职责：`entity` 表示业务数据，`ui.console` 负责交互，`service` 定义业务能力，`service.impl` 完成业务算法，`dao` 定义数据操作，`dao.impl` 完成文件数据访问，`utils` 放共用工具，`exception` 表达不同业务失败。
+本项目按包组织职责：`entity` 表示业务数据，`ui.console` 负责交互，`service` 定义业务能力，`service.impl` 完成业务算法，`dao` 定义数据操作，`dao.impl` 完成文件数据访问，`utils` 放共用工具，`common` 表达不同业务失败。
 
 这些名字本身没有魔法。把文件放进 `service` 不会自动完成权限检查，把类命名为 `Factory` 也不会自动实现工厂模式；仍然要阅读类中的代码。
 

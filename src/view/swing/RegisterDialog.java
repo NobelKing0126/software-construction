@@ -1,13 +1,8 @@
 package view.swing;
-import java.awt.BorderLayout;
-import java.awt.FlowLayout;
-import javax.swing.JButton;
-import javax.swing.JDialog;
-import javax.swing.JFrame;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.JPasswordField;
-import javax.swing.JTextField;
+
+import javax.swing.*;
+import java.awt.*;
+
 final class RegisterDialog extends JDialog {
     private static final int WINDOW_WIDTH = 440;
     private static final int WINDOW_HEIGHT = 220;
@@ -15,6 +10,7 @@ final class RegisterDialog extends JDialog {
     private final JTextField username = new JTextField(PanelSupport.MEDIUM_FIELD_COLUMNS);
     private final JPasswordField password = new JPasswordField(PanelSupport.MEDIUM_FIELD_COLUMNS);
     private final JLabel status = new JLabel("注册后可使用学生功能。");
+
     RegisterDialog(JFrame owner) {
         super(owner, "注册学生账号", false);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
@@ -32,6 +28,7 @@ final class RegisterDialog extends JDialog {
         setSize(WINDOW_WIDTH, WINDOW_HEIGHT);
         setLocationRelativeTo(owner);
     }
+
     private void register() {
         String name = username.getText();
         String candidate = PanelSupport.consumePassword(password);

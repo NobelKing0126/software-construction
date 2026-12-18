@@ -1,21 +1,24 @@
 package view.swing;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeParseException;
-import javax.swing.JButton;
-import javax.swing.JPanel;
-import javax.swing.JTextField;
+
 import controller.ReserveController;
 import controller.ResourceController;
 import entity.User;
 import utils.TextUtil;
+
+import javax.swing.*;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+
 final class StudentPanel extends PanelSupport {
     private final ResourceController resources = new ResourceController();
     private final ReserveController reserves = new ReserveController();
+
     StudentPanel(User user) {
         super("学生：" + user.getUsername());
         resources(user);
         reservations(user);
     }
+
     private void resources(User user) {
         JPanel fields = fields();
         JTextField keyword = field(fields, "资源名称关键词", KEYWORD_FIELD_COLUMNS);
@@ -36,6 +39,7 @@ final class StudentPanel extends PanelSupport {
         actions.add(byId);
         tabs.addTab("资源查看", tab(fields, actions));
     }
+
     private void reservations(User user) {
         JPanel fields = fields();
         JTextField resourceId = field(fields, "资源 ID", ID_FIELD_COLUMNS);

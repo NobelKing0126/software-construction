@@ -1,5 +1,5 @@
 package service.impl;
-import java.time.LocalDateTime;
+
 import common.Result;
 import common.annotation.OperationLog;
 import common.exception.ParameterEmptyException;
@@ -12,18 +12,24 @@ import entity.User;
 import enums.UserRole;
 import service.UserService;
 import utils.TextUtil;
+
+import java.time.LocalDateTime;
+
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public class UserServiceImpl implements UserService {
     private static final int MIN_PASSWORD_LENGTH = 6;
     private static UserServiceImpl instance;
     private final UserDao users;
+
     private UserServiceImpl() {
         this.users = DaoFactory.getUserDao();
     }
+
     public static synchronized UserServiceImpl getInstance() {
         if (instance == null) instance = new UserServiceImpl();
         return instance;
     }
+
     @Override
     @OperationLog(value = "用户登录", authentication = true)
     public Result<User> login(String username, String password) {
@@ -42,6 +48,7 @@ public class UserServiceImpl implements UserService {
         }
         return Result.success("登录成功，欢迎使用校园资源预约系统！", user);
     }
+
     @Override
     @OperationLog(value = "用户注册", authentication = true)
     public Result<User> register(String username, String password) {
@@ -61,14 +68,17 @@ public class UserServiceImpl implements UserService {
             return Result.success("注册成功。", user);
         }
     }
+
     @Override
     public void requireResourceAccess(User user) {
         ServiceSupport.requireRole(user, "当前账号角色无资源操作权限。",
                 UserRole.ADMIN, UserRole.STUDENT);
     }
+
     private boolean isUsernameValid(String username) {
         return !TextUtil.isBlank(username);
     }
+
     private boolean isPasswordValid(String password) {
         return password != null && password.length() >= MIN_PASSWORD_LENGTH;
     }

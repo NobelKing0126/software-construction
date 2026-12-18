@@ -1,20 +1,24 @@
 package app;
+
 import common.exception.DataAccessException;
 import dao.DaoFactory;
 import utils.ConfigUtil;
 import utils.ThreadPoolUtil;
 import view.ConsoleOutput;
 import view.MainView;
+
 public class SystemMain {
     public static void main(String[] args) {
         if (!initialize()) return;
         initializeLogsAndShutdownHook();
         runConsole();
     }
+
     private static boolean initialize() {
         ConfigUtil.getStorageType();
         return initializeCoreData();
     }
+
     private static void initializeLogsAndShutdownHook() {
         try {
             DaoFactory.getOperationLogDao().findAll();
@@ -23,6 +27,7 @@ public class SystemMain {
         }
         Runtime.getRuntime().addShutdownHook(new Thread(ThreadPoolUtil::shutdown));
     }
+
     private static boolean initializeCoreData() {
         try {
             DaoFactory.getUserDao();
@@ -36,7 +41,7 @@ public class SystemMain {
             while (cause != null && !(cause instanceof DataAccessException)) {
                 cause = cause.getCause();
             }
-            if (cause instanceof DataAccessException) {
+            if (cause != null) {
                 ConsoleOutput.showFailure(cause.getMessage());
             } else {
                 ConsoleOutput.showUnexpectedFailure(e);
@@ -46,6 +51,7 @@ public class SystemMain {
         }
         return false;
     }
+
     private static void runConsole() {
         try {
             new MainView().start();

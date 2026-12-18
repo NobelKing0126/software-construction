@@ -1,9 +1,9 @@
 package common;
 
-import java.util.function.Supplier;
-
 import dao.OperationLogDao;
 import entity.OperationLogRecord;
+
+import java.util.function.Supplier;
 
 // 将同步日志DAO的append(record)调用适配成线程池接收的Runnable；Temurin JDK 8。
 public final class OperationLogAppendAdapter implements Runnable {

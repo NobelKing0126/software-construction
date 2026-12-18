@@ -66,7 +66,7 @@ public class ResourceStatDTO {
     }
 
     @Override
-    public  String toString() {
+    public String toString() {
         return "ResourceStatDTO{" + "resourceId=" + resourceId
                 + ", resourceName=" + resourceName
                 + ", totalApplyCount=" + totalApplyCount

@@ -131,7 +131,7 @@ package "entity\n数据模型" as ENTITY #F2EEFB {
   }
 }
 
-package "exception\n业务异常" as EXCEPTION #FDEEF0 {
+package "common\n业务异常" as EXCEPTION #FDEEF0 {
   class BusinessException #FFF7F8
   class PermissionDeniedException #FFF7F8
   class ResourceNotFoundException #FFF7F8

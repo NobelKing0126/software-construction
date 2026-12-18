@@ -20,7 +20,7 @@ public interface ReserveRecordService {
     void requireAdminReserveAccess(User user);
 
     Result<ReserveRecord> submitReserve(User user, String resourceId,
-            LocalDateTime start, LocalDateTime end, String remark);
+                                        LocalDateTime start, LocalDateTime end, String remark);
 
     Result<List<ReserveRecord>> queryMyReserves(User user);
 
@@ -31,7 +31,7 @@ public interface ReserveRecordService {
     Result<List<ReserveRecord>> queryPendingReserves(User user);
 
     Result<ReserveRecord> auditReserve(User user, String recordId, AuditDecision decision,
-            String rejectReason);
+                                       String rejectReason);
 
     Result<List<ReserveRecord>> queryReserves(User user, ReserveQueryField field, String value);
 

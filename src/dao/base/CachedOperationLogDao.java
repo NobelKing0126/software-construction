@@ -1,37 +1,43 @@
 package dao.base;
+
 import common.exception.DataAccessException;
 import dao.OperationLogDao;
 import entity.OperationLogRecord;
+import utils.TextUtil;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import utils.TextUtil;
-/** Shared append-only log cache, availability state and duplicate checks. */
+
+/**
+ * Shared append-only log cache, availability state and duplicate checks.
+ */
 public abstract class CachedOperationLogDao implements OperationLogDao {
-    protected static final class Snapshot {
-        private final List<OperationLogRecord> records;
-        private final DataAccessException failure;
-        private Snapshot(List<OperationLogRecord> records, DataAccessException failure) {
-            this.records = records; this.failure = failure;
-        }
-        public static Snapshot success(List<OperationLogRecord> records) {
-            return new Snapshot(records, null);
-        }
-        public static Snapshot failure(DataAccessException failure) {
-            return new Snapshot(new ArrayList<OperationLogRecord>(), failure);
-        }
-    }
-    private final List<OperationLogRecord> items = new ArrayList<OperationLogRecord>();
+    private final List<OperationLogRecord> items = new ArrayList<>();
     private DataAccessException unavailable;
     protected CachedOperationLogDao(Snapshot snapshot) {
-        items.addAll(snapshot.records); unavailable = snapshot.failure;
+        items.addAll(snapshot.records);
+        unavailable = snapshot.failure;
     }
+
+    protected static boolean valid(OperationLogRecord record) {
+        return record != null && !TextUtil.isBlank(record.getLogId())
+                && !TextUtil.isBlank(record.getUsername()) && record.getOperateTime() != null
+                && !TextUtil.isBlank(record.getMethodFullName())
+                && !TextUtil.isBlank(record.getOperationDesc())
+                && record.getExceptionMsg() != null;
+    }
+
     @Override
     public final List<OperationLogRecord> findAll() {
-        synchronized (items) { ensureAvailable(); return new ArrayList<OperationLogRecord>(items); }
+        synchronized (items) {
+            ensureAvailable();
+            return new ArrayList<>(items);
+        }
     }
+
     protected final void appendRecord(OperationLogRecord record, String invalidMessage,
-            String duplicateMessage, Consumer<OperationLogRecord> persistence) {
+                                      String duplicateMessage, Consumer<OperationLogRecord> persistence) {
         synchronized (items) {
             ensureAvailable();
             if (!valid(record)) {
@@ -51,16 +57,28 @@ public abstract class CachedOperationLogDao implements OperationLogDao {
             items.add(record);
         }
     }
-    protected static boolean valid(OperationLogRecord record) {
-        return record != null && !TextUtil.isBlank(record.getLogId())
-                && !TextUtil.isBlank(record.getUsername()) && record.getOperateTime() != null
-                && !TextUtil.isBlank(record.getMethodFullName())
-                && !TextUtil.isBlank(record.getOperationDesc())
-                && record.getExceptionMsg() != null;
-    }
+
     private void ensureAvailable() {
         if (unavailable != null) {
             throw unavailable;
+        }
+    }
+
+    protected static final class Snapshot {
+        private final List<OperationLogRecord> records;
+        private final DataAccessException failure;
+
+        private Snapshot(List<OperationLogRecord> records, DataAccessException failure) {
+            this.records = records;
+            this.failure = failure;
+        }
+
+        public static Snapshot success(List<OperationLogRecord> records) {
+            return new Snapshot(records, null);
+        }
+
+        public static Snapshot failure(DataAccessException failure) {
+            return new Snapshot(new ArrayList<>(), failure);
         }
     }
 }

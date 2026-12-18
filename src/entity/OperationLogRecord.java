@@ -17,8 +17,8 @@ public class OperationLogRecord {
     }
 
     public OperationLogRecord(String logId, String username, LocalDateTime operateTime,
-            String methodFullName, String operationDesc, String params,
-            String resultInfo, String exceptionMsg) {
+                              String methodFullName, String operationDesc, String params,
+                              String resultInfo, String exceptionMsg) {
         this.logId = logId;
         this.username = username;
         this.operateTime = operateTime;
@@ -33,10 +33,6 @@ public class OperationLogRecord {
         return logId;
     }
 
-    public void setLogId(String logId) {
-        this.logId = logId;
-    }
-
     public String getUsername() {
         return username;
     }
@@ -49,24 +45,12 @@ public class OperationLogRecord {
         return operateTime;
     }
 
-    public void setOperateTime(LocalDateTime operateTime) {
-        this.operateTime = operateTime;
-    }
-
     public String getMethodFullName() {
         return methodFullName;
     }
 
-    public void setMethodFullName(String methodFullName) {
-        this.methodFullName = methodFullName;
-    }
-
     public String getOperationDesc() {
         return operationDesc;
-    }
-
-    public void setOperationDesc(String operationDesc) {
-        this.operationDesc = operationDesc;
     }
 
     public String getParams() {
@@ -81,16 +65,8 @@ public class OperationLogRecord {
         return resultInfo;
     }
 
-    public void setResultInfo(String resultInfo) {
-        this.resultInfo = resultInfo;
-    }
-
     public String getExceptionMsg() {
         return exceptionMsg;
-    }
-
-    public void setExceptionMsg(String exceptionMsg) {
-        this.exceptionMsg = exceptionMsg;
     }
 
     @Override

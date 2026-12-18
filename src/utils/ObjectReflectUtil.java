@@ -1,33 +1,30 @@
 package utils;
+
 import java.beans.Introspector;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
+import java.lang.reflect.*;
 import java.time.temporal.TemporalAccessor;
-import java.util.Date;
-import java.util.IdentityHashMap;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
-import java.util.UUID;
+import java.util.*;
+
 // Target runtime: Temurin JDK 8 (1.8.0_504).
 public final class ObjectReflectUtil {
     private static final int MAX_DEPTH = 4;
+
     private ObjectReflectUtil() {
     }
+
     public static String objectToString(Object obj) {
-        return objectToString(obj, java.util.Collections.<String>emptySet());
+        return objectToString(obj, java.util.Collections.emptySet());
     }
+
     public static String objectToString(Object obj, Set<String> maskedFields) {
         if (obj == null) {
             return "";
         }
-        return describe(obj, maskedFields, new IdentityHashMap<Object, Boolean>(), 0);
+        return describe(obj, maskedFields, new IdentityHashMap<>(), 0);
     }
+
     private static String describe(Object value, Set<String> maskedFields,
-            IdentityHashMap<Object, Boolean> visiting, int depth) {
+                                   IdentityHashMap<Object, Boolean> visiting, int depth) {
         if (value == null) {
             return "null";
         }
@@ -73,6 +70,7 @@ public final class ObjectReflectUtil {
             visiting.remove(value);
         }
     }
+
     private static String safeFallback(Object value) {
         try {
             if (value.getClass().getMethod("toString").getDeclaringClass() == Object.class
@@ -85,8 +83,9 @@ public final class ObjectReflectUtil {
         }
         return "<" + value.getClass().getSimpleName() + ": unreadable>";
     }
+
     private static Map<String, Method> getters(Class<?> type) {
-        Map<String, Method> selected = new TreeMap<String, Method>();
+        Map<String, Method> selected = new TreeMap<>();
         for (Method method : type.getMethods()) {
             if (method.isBridge() || method.isSynthetic() || Modifier.isStatic(method.getModifiers())
                     || method.getParameterTypes().length != 0 || method.getReturnType() == Void.TYPE) {
@@ -108,81 +107,14 @@ public final class ObjectReflectUtil {
         }
         return selected;
     }
-    public static <T> T copyProperties(Object source, Class<T> targetCls) {
-        if (source == null || targetCls == null) {
-            throw new IllegalArgumentException("复制对象和目标类型不能为空。");
-        }
-        final T target;
-        try {
-            Constructor<T> constructor = targetCls.getConstructor();
-            target = constructor.newInstance();
-        } catch (ReflectiveOperationException | RuntimeException failure) {
-            throw new IllegalArgumentException("无法创建目标对象。");
-        }
-        try {
-            Map<String, Method> sourceGetters = getters(source.getClass());
-            for (Map.Entry<String, Method> entry : sourceGetters.entrySet()) {
-                Method setter = matchingSetter(targetCls, entry.getKey(), entry.getValue().getReturnType());
-                if (setter == null) {
-                    continue;
-                }
-                Object value = entry.getValue().invoke(source);
-                if (value != null || !setter.getParameterTypes()[0].isPrimitive()) {
-                    setter.invoke(target, value);
-                }
-            }
-        } catch (ReflectiveOperationException | RuntimeException failure) {
-            throw new IllegalArgumentException("对象属性复制失败。");
-        }
-        return target;
-    }
-    private static Method matchingSetter(Class<?> type, String property, Class<?> sourceType) {
-        String name = "set" + Character.toUpperCase(property.charAt(0)) + property.substring(1);
-        Method exact = null;
-        Method compatible = null;
-        boolean ambiguous = false;
-        for (Method candidate : type.getMethods()) {
-            if (!candidate.getName().equals(name) || Modifier.isStatic(candidate.getModifiers())
-                    || candidate.isBridge() || candidate.isSynthetic() || candidate.getParameterTypes().length != 1
-                    || candidate.getReturnType() != Void.TYPE) {
-                continue;
-            }
-            Class<?> parameter = candidate.getParameterTypes()[0];
-            if (parameter == sourceType) {
-                exact = candidate;
-                break;
-            }
-            if (boxed(parameter) == boxed(sourceType)) {
-                exact = candidate;
-                continue;
-            }
-            if (boxed(parameter).isAssignableFrom(boxed(sourceType))) {
-                if (compatible != null) {
-                    ambiguous = true;
-                }
-                compatible = candidate;
-            }
-        }
-        return exact != null ? exact : ambiguous ? null : compatible;
-    }
-    private static Class<?> boxed(Class<?> type) {
-        if (type == boolean.class) return Boolean.class;
-        if (type == byte.class) return Byte.class;
-        if (type == short.class) return Short.class;
-        if (type == int.class) return Integer.class;
-        if (type == long.class) return Long.class;
-        if (type == float.class) return Float.class;
-        if (type == double.class) return Double.class;
-        if (type == char.class) return Character.class;
-        return type;
-    }
+
     public static boolean isAllFieldNull(Object obj) {
         if (obj == null) {
             return true;
         }
         try {
             for (Class<?> type = obj.getClass(); type != null && type != Object.class;
-                    type = type.getSuperclass()) {
+                 type = type.getSuperclass()) {
                 for (Field field : type.getDeclaredFields()) {
                     if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) {
                         continue;

@@ -1,15 +1,12 @@
 package view.swing;
-import java.awt.BorderLayout;
-import java.awt.FlowLayout;
-import javax.swing.JButton;
-import javax.swing.JFrame;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.JPasswordField;
-import javax.swing.JTextField;
+
 import common.Result;
 import controller.UserController;
 import entity.User;
+
+import javax.swing.*;
+import java.awt.*;
+
 final class LoginFrame extends JFrame {
     private static final int WINDOW_WIDTH = 430;
     private static final int WINDOW_HEIGHT = 220;
@@ -18,6 +15,7 @@ final class LoginFrame extends JFrame {
     private final JTextField username = new JTextField(PanelSupport.MEDIUM_FIELD_COLUMNS);
     private final JPasswordField password = new JPasswordField(PanelSupport.MEDIUM_FIELD_COLUMNS);
     private final JLabel status = new JLabel("请输入账号和密码。");
+
     LoginFrame() {
         super("校园资源预约系统 - 登录");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -38,6 +36,7 @@ final class LoginFrame extends JFrame {
         setSize(WINDOW_WIDTH, WINDOW_HEIGHT);
         setLocationRelativeTo(null);
     }
+
     private void login() {
         String name = username.getText();
         String candidate = PanelSupport.consumePassword(password);

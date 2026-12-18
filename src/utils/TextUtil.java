@@ -7,18 +7,23 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
+
 public final class TextUtil {
     private static final char SEPARATOR = '|';
     private static final DateTimeFormatter DATE_TIME =
             DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm").withResolverStyle(ResolverStyle.STRICT);
+
     private TextUtil() {
     }
+
     public static boolean isBlank(String value) {
         return value == null || value.trim().isEmpty();
     }
+
     public static LocalDateTime parseDateTime(String value) {
         return LocalDateTime.parse(value, DATE_TIME);
     }
+
     public static String uniqueUuid(Predicate<String> exists) {
         String id;
         do {
@@ -26,6 +31,7 @@ public final class TextUtil {
         } while (exists.test(id));
         return id;
     }
+
     public static String joinRecord(boolean nullMarker, String... fields) {
         StringBuilder line = new StringBuilder();
         for (int i = 0; i < fields.length; i++) {
@@ -34,15 +40,16 @@ public final class TextUtil {
         }
         return line.toString();
     }
+
     public static String[] splitRecord(String line, boolean nullMarker) {
-        List<String> fields = new ArrayList<String>();
+        List<String> fields = new ArrayList<>();
         StringBuilder field = new StringBuilder();
         boolean escaped = false;
         boolean nullValue = false;
         for (int i = 0; i < line.length(); i++) {
             char character = line.charAt(i);
             if (escaped) {
-                if (nullMarker && character == '0' && field.length() == 0) {
+                if (nullMarker && character == '0' && field.isEmpty()) {
                     nullValue = true;
                 } else if (character == 'r') field.append('\r');
                 else if (character == 'n') field.append('\n');
@@ -62,8 +69,9 @@ public final class TextUtil {
         }
         if (escaped) throw new IllegalArgumentException("字段转义格式错误。");
         fields.add(nullValue ? null : field.toString());
-        return fields.toArray(new String[fields.size()]);
+        return fields.toArray(new String[0]);
     }
+
     private static String escape(String value, boolean nullMarker) {
         if (value == null) {
             if (nullMarker) return "\\0";

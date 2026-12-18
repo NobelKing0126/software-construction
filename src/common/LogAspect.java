@@ -1,4 +1,13 @@
 package common;
+
+import common.annotation.OperationLog;
+import dao.DaoFactory;
+import entity.OperationLogRecord;
+import entity.User;
+import utils.ObjectReflectUtil;
+import utils.TextUtil;
+import utils.ThreadPoolUtil;
+
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.reflect.InvocationTargetException;
@@ -9,19 +18,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import common.annotation.OperationLog;
-import dao.DaoFactory;
-import entity.OperationLogRecord;
-import entity.User;
-import utils.ObjectReflectUtil;
-import utils.TextUtil;
-import utils.ThreadPoolUtil;
+
 public final class LogAspect {
     private static final String PASSWORD_FIELD = "password";
     private static final int USERNAME_ARG_INDEX = 0;
     private static final int PASSWORD_ARG_INDEX = 1;
+
     private LogAspect() {
     }
+
     public static Object invoke(Object target, Method method, Object[] args, User currentUser)
             throws Throwable {
         Method implementation = target.getClass().getMethod(method.getName(), method.getParameterTypes());
@@ -41,9 +46,10 @@ public final class LogAspect {
             record(target, implementation, args, currentUser, annotation, operateTime, result, null);
         return result;
     }
+
     @SuppressWarnings("unchecked")
     public static <T> T proxy(Class<T> type, T target) {
-        return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+        return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type},
                 (proxy, method, args) -> {
                     User user = args != null && args.length > USERNAME_ARG_INDEX
                             && args[USERNAME_ARG_INDEX] instanceof User
@@ -51,8 +57,9 @@ public final class LogAspect {
                     return invoke(target, method, args, user);
                 });
     }
+
     private static void record(Object target, Method method, Object[] args, User currentUser,
-            OperationLog annotation, LocalDateTime time, Object result, Throwable error) {
+                               OperationLog annotation, LocalDateTime time, Object result, Throwable error) {
         try {
             boolean authentication = annotation.authentication();
             List<String> secrets = collectSecrets(args, currentUser, result, authentication);
@@ -73,8 +80,9 @@ public final class LogAspect {
             FailureReportingLogTask.reportFailure();
         }
     }
+
     private static List<String> collectSecrets(Object[] args, User currentUser,
-            Object result, boolean authentication) {
+                                               Object result, boolean authentication) {
         List<String> secrets = new ArrayList<String>();
         if (authentication && args != null && args.length > PASSWORD_ARG_INDEX)
             addSecret(secrets, (String) args[PASSWORD_ARG_INDEX]);
@@ -89,13 +97,16 @@ public final class LogAspect {
         secrets.sort(Comparator.comparingInt(String::length).reversed());
         return secrets;
     }
+
     private static void addSecret(List<String> secrets, String secret) {
         if (secret != null && !secret.isEmpty()) secrets.add(secret);
     }
+
     private static String redact(String text, List<String> secrets) {
         for (String secret : secrets) text = text.replace(secret, "***");
         return text;
     }
+
     private static String formatParams(Object[] args, boolean authentication) {
         StringBuilder text = new StringBuilder("[");
         if (args != null) {
@@ -107,10 +118,12 @@ public final class LogAspect {
         }
         return text.append(']').toString();
     }
+
     private static String formatValue(Object value) {
         return value == null ? "null"
                 : ObjectReflectUtil.objectToString(value, Collections.singleton(PASSWORD_FIELD));
     }
+
     private static String stackTrace(Throwable error) {
         StringWriter text = new StringWriter();
         try (PrintWriter writer = new PrintWriter(text)) {

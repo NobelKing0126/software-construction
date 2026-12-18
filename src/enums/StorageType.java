@@ -1,10 +1,14 @@
 package enums;
+
 public enum StorageType {
     FILE("file"),
     DB("db");
     private final String code;
-    StorageType(String code) { this.code = code; }
-    public String getCode() { return code; }
+
+    StorageType(String code) {
+        this.code = code;
+    }
+
     public static StorageType fromCode(String code) {
         if (code != null) {
             String normalized = code.trim();
@@ -15,5 +19,9 @@ public enum StorageType {
             }
         }
         return FILE;
+    }
+
+    public String getCode() {
+        return code;
     }
 }

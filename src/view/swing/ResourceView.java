@@ -124,11 +124,11 @@ final class ResourceView extends JPanel {
     }
 
     private static String status(ResourceStatus state) {
-        switch (state) {
-            case AVAILABLE: return "可预约";
-            case OCCUPIED: return "使用中";
-            default: return "已停用";
-        }
+        return switch (state) {
+            case AVAILABLE -> "可预约";
+            case OCCUPIED -> "使用中";
+            default -> "已停用";
+        };
     }
 
     private void select(CampusResource resource) {

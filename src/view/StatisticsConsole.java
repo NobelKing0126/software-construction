@@ -1,23 +1,22 @@
 package view;
-import java.util.List;
-import java.util.Collections;
-import java.util.EnumSet;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+
 import common.Result;
 import common.exception.BusinessException;
 import controller.ReserveController;
 import entity.ResourceStatDTO;
-import entity.UserReserveStatDTO;
 import entity.User;
+import entity.UserReserveStatDTO;
 import enums.ReserveStatus;
 import enums.UserRole;
+
+import java.util.*;
+
 // Guide reference code. Target runtime: Temurin JDK 8 (1.8.0_504).
 final class StatisticsConsole {
     private static final double PERCENT_SCALE = 100;
     private static final Set<UserRole> ADMIN = Collections.unmodifiableSet(EnumSet.of(UserRole.ADMIN));
     private final ReserveController controller = new ReserveController();
+
     void register(ConsoleMenu menu, ConsoleInput input, User user) {
         menu.add("资源使用统计", ADMIN, controller::requireAdminReserveAccess,
                 () -> showResourceStats(controller.queryResourceStats(user)));
@@ -28,6 +27,7 @@ final class StatisticsConsole {
         menu.add("预约状态汇总", ADMIN, controller::requireAdminReserveAccess,
                 () -> showStatusSummary(controller.queryStatusSummary(user)));
     }
+
     private int readTopN(ConsoleInput input) {
         String value = input.readText("请输入 TopN（正整数）：");
         try {
@@ -40,6 +40,7 @@ final class StatisticsConsole {
             throw new BusinessException("TopN 必须为正整数。");
         }
     }
+
     private void showResourceStats(Result<List<ResourceStatDTO>> result) {
         System.out.println(result.getMsg());
         if (!result.isSuccess() || result.getData().isEmpty()) {
@@ -53,6 +54,7 @@ final class StatisticsConsole {
                     item.getPassRate() * PERCENT_SCALE);
         }
     }
+
     private void showUserStats(Result<List<UserReserveStatDTO>> result) {
         System.out.println(result.getMsg());
         if (!result.isSuccess() || result.getData().isEmpty()) {
@@ -64,6 +66,7 @@ final class StatisticsConsole {
                     item.getTotalApplyCount(), item.getPassCount(), item.getRejectCount());
         }
     }
+
     private void showStatusSummary(Result<Map<ReserveStatus, Long>> result) {
         System.out.println(result.getMsg());
         if (!result.isSuccess()) {

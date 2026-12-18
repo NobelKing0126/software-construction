@@ -1,10 +1,5 @@
 package view.swing;
-import java.awt.FlowLayout;
-import javax.swing.JButton;
-import javax.swing.JComboBox;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.JTextField;
+
 import controller.OperationLogController;
 import controller.ReserveController;
 import controller.ResourceController;
@@ -12,11 +7,16 @@ import entity.User;
 import enums.AuditDecision;
 import enums.ReserveQueryField;
 import enums.ResourceStatus;
+
+import javax.swing.*;
+import java.awt.*;
+
 final class AdminPanel extends PanelSupport {
     private static final int DEFAULT_TOP_N = 5;
     private final ResourceController resources = new ResourceController();
     private final ReserveController reserves = new ReserveController();
     private final OperationLogController logs = new OperationLogController();
+
     AdminPanel(User user) {
         super("管理员：" + user.getUsername());
         resources(user);
@@ -24,6 +24,7 @@ final class AdminPanel extends PanelSupport {
         logs(user);
         statistics(user);
     }
+
     private void resources(User user) {
         JPanel fields = fields();
         JTextField id = field(fields, "资源 ID", ID_FIELD_COLUMNS);
@@ -67,6 +68,7 @@ final class AdminPanel extends PanelSupport {
         actions.add(delete);
         tabs.addTab("资源管理", tab(fields, actions));
     }
+
     private void reservations(User user) {
         JPanel fields = fields();
         JTextField id = field(fields, "预约记录 ID", ID_FIELD_COLUMNS);
@@ -101,6 +103,7 @@ final class AdminPanel extends PanelSupport {
         actions.add(audit);
         tabs.addTab("预约审核", tab(fields, actions));
     }
+
     private void logs(User user) {
         JPanel fields = fields();
         JTextField username = field(fields, "查询用户名", WIDE_FIELD_COLUMNS);
@@ -114,6 +117,7 @@ final class AdminPanel extends PanelSupport {
         actions.add(search);
         tabs.addTab("操作日志", tab(fields, actions));
     }
+
     private void statistics(User user) {
         JPanel fields = fields();
         JTextField topN = field(fields, "热门资源 TopN", SHORT_FIELD_COLUMNS);

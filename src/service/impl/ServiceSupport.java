@@ -1,16 +1,22 @@
 package service.impl;
-import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+
 import common.Result;
 import common.exception.DataAccessException;
 import common.exception.PermissionDeniedException;
 import entity.User;
 import enums.UserRole;
 import utils.ObjectReflectUtil;
+
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
 final class ServiceSupport {
     static final Object DOMAIN_LOCK = new Object();
-    private ServiceSupport() { }
+
+    private ServiceSupport() {
+    }
+
     static void requireRole(User user, String message, UserRole... allowedRoles) {
         if (ObjectReflectUtil.isAllFieldNull(user)) {
             throw new PermissionDeniedException(message);
@@ -22,11 +28,13 @@ final class ServiceSupport {
         }
         throw new PermissionDeniedException(message);
     }
+
     static <T> Result<List<T>> collectQuery(Stream<T> stream,
-            String successMsg, String emptyMsg) {
+                                            String successMsg, String emptyMsg) {
         List<T> matched = stream.collect(Collectors.toList());
         return Result.success(matched.isEmpty() ? emptyMsg : successMsg, matched);
     }
+
     static void persistOrRollback(Runnable persist, Runnable rollback) {
         try {
             persist.run();

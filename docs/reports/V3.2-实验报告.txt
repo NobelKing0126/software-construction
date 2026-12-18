@@ -761,27 +761,27 @@ CHECK queryPendingReserves(admin) success = OK
 CHECK initial pending count expected=4 actual=4 = OK
 CALL queryPendingReserves(alice)
 OUTPUT PermissionDeniedException: 权限不足，仅管理员可以审核或查询全部预约。
-CHECK queryPendingReserves(alice) exception type = OK
+CHECK queryPendingReserves(alice) common type = OK
 CALL auditReserve(alice,p-a,1,null)
 OUTPUT PermissionDeniedException: 权限不足，仅管理员可以管理校园资源。
-CHECK auditReserve(alice,p-a,1,null) exception type = OK
+CHECK auditReserve(alice,p-a,1,null) common type = OK
 CALL cancelReserve(bob,p-a)
 OUTPUT PermissionDeniedException: 只能取消本人的预约。
-CHECK cancelReserve(bob,p-a) exception type = OK
+CHECK cancelReserve(bob,p-a) common type = OK
 CHECK cancelReserve(bob,p-a) message expected=只能取消本人的预约。 actual=只能取消本人的预约。 = OK
 CALL cancelReserve(admin,p-a)
 OUTPUT PermissionDeniedException: 权限不足，仅学生可以办理个人预约。
-CHECK cancelReserve(admin,p-a) exception type = OK
+CHECK cancelReserve(admin,p-a) common type = OK
 CALL auditReserve(admin,p-a,9,null)
 OUTPUT BusinessException: 审核选项无效，请输入 1 或 2。
-CHECK auditReserve(admin,p-a,9,null) exception type = OK
+CHECK auditReserve(admin,p-a,9,null) common type = OK
 CHECK auditReserve(admin,p-a,9,null) message expected=审核选项无效，请输入 1 或 2。 actual=审核选项无效，请输入 1 或 2。 = OK
 CALL auditReserve(admin,p-b,2,null)
 OUTPUT ParameterEmptyException: 驳回原因不能为空。
-CHECK auditReserve(admin,p-b,2,null) exception type = OK
+CHECK auditReserve(admin,p-b,2,null) common type = OK
 CALL auditReserve(admin,p-b,2,spaces)
 OUTPUT ParameterEmptyException: 驳回原因不能为空。
-CHECK auditReserve(admin,p-b,2,spaces) exception type = OK
+CHECK auditReserve(admin,p-b,2,spaces) common type = OK
 CHECK empty reason retains pending expected=PENDING actual=PENDING = OK
 CHECK empty reason retains audit null expected=null actual=null = OK
 CALL auditReserve(admin,p-b,2,设备|检修\说明 CRLF 另行申请)
@@ -803,39 +803,39 @@ CHECK only remaining pending shown expected=1 actual=1 = OK
 CHECK pending list excludes PASS REJECT CANCEL expected=p-bob actual=p-bob = OK
 CALL auditReserve(admin,p-a,1,原因)
 OUTPUT InvalidReserveStatusException: 该预约已处理，不能重复审核。
-CHECK auditReserve(admin,p-a,1,原因) exception type = OK
+CHECK auditReserve(admin,p-a,1,原因) common type = OK
 CHECK auditReserve(admin,p-a,1,原因) message expected=该预约已处理，不能重复审核。 actual=该预约已处理，不能重复审核。 = OK
 CALL auditReserve(admin,p-a,2,原因)
 OUTPUT InvalidReserveStatusException: 该预约已处理，不能重复审核。
-CHECK auditReserve(admin,p-a,2,原因) exception type = OK
+CHECK auditReserve(admin,p-a,2,原因) common type = OK
 CHECK auditReserve(admin,p-a,2,原因) message expected=该预约已处理，不能重复审核。 actual=该预约已处理，不能重复审核。 = OK
 CALL auditReserve(admin,p-b,1,原因)
 OUTPUT InvalidReserveStatusException: 该预约已处理，不能重复审核。
-CHECK auditReserve(admin,p-b,1,原因) exception type = OK
+CHECK auditReserve(admin,p-b,1,原因) common type = OK
 CHECK auditReserve(admin,p-b,1,原因) message expected=该预约已处理，不能重复审核。 actual=该预约已处理，不能重复审核。 = OK
 CALL auditReserve(admin,p-b,2,原因)
 OUTPUT InvalidReserveStatusException: 该预约已处理，不能重复审核。
-CHECK auditReserve(admin,p-b,2,原因) exception type = OK
+CHECK auditReserve(admin,p-b,2,原因) common type = OK
 CHECK auditReserve(admin,p-b,2,原因) message expected=该预约已处理，不能重复审核。 actual=该预约已处理，不能重复审核。 = OK
 CALL auditReserve(admin,p-c,1,原因)
 OUTPUT InvalidReserveStatusException: 该预约已处理，不能重复审核。
-CHECK auditReserve(admin,p-c,1,原因) exception type = OK
+CHECK auditReserve(admin,p-c,1,原因) common type = OK
 CHECK auditReserve(admin,p-c,1,原因) message expected=该预约已处理，不能重复审核。 actual=该预约已处理，不能重复审核。 = OK
 CALL auditReserve(admin,p-c,2,原因)
 OUTPUT InvalidReserveStatusException: 该预约已处理，不能重复审核。
-CHECK auditReserve(admin,p-c,2,原因) exception type = OK
+CHECK auditReserve(admin,p-c,2,原因) common type = OK
 CHECK auditReserve(admin,p-c,2,原因) message expected=该预约已处理，不能重复审核。 actual=该预约已处理，不能重复审核。 = OK
 CALL cancelReserve(alice,p-b)
 OUTPUT InvalidReserveStatusException: 当前预约状态不可取消。
-CHECK cancelReserve(alice,p-b) exception type = OK
+CHECK cancelReserve(alice,p-b) common type = OK
 CHECK cancelReserve(alice,p-b) message expected=当前预约状态不可取消。 actual=当前预约状态不可取消。 = OK
 CALL cancelReserve(alice,p-c)
 OUTPUT InvalidReserveStatusException: 当前预约状态不可取消。
-CHECK cancelReserve(alice,p-c) exception type = OK
+CHECK cancelReserve(alice,p-c) common type = OK
 CHECK cancelReserve(alice,p-c) message expected=当前预约状态不可取消。 actual=当前预约状态不可取消。 = OK
 CALL submitReserve(alice,r1,13,14,occupied)
 OUTPUT ResourceOccupiedException: 资源当前不可预约。
-CHECK submitReserve(alice,r1,13,14,occupied) exception type = OK
+CHECK submitReserve(alice,r1,13,14,occupied) common type = OK
 CHECK submitReserve(alice,r1,13,14,occupied) message expected=资源当前不可预约。 actual=资源当前不可预约。 = OK
 CALL queryMyReserves(alice)
 OUTPUT Result{success=true, msg='查询我的预约成功。', data=[ReserveRecord{recordId='p-a', resourceId='r1', applicantUsername='alice', applyTime=2026-01-01T00:00, reserveStartTime=2030-12-14T10:00, reserveEndTime=2030-12-14T12:00, status=PASS, remark='备注', rejectReason='', auditTime=2026-11-14T15:51:29.473}, ReserveRecord{recordId='p-b', resourceId='r2', applicantUsername='alice', applyTime=2026-01-01T00:00, reserveStartTime=2030-12-14T10:00, reserveEndTime=2030-12-14T12:00, status=REJECT, remark='备注', rejectReason='设备|检修\\说明\r\n另行申请', auditTime=2026-11-14T15:51:29.468}, ReserveRecord{recordId='p-c', resourceId='r3', applicantUsername='alice', applyTime=2026-01-01T00:00, reserveStartTime=2030-12-14T10:00, reserveEndTime=2030-12-14T12:00, status=CANCEL, remark='备注', rejectReason='', auditTime=未记录}]}
@@ -889,11 +889,11 @@ CHECK queryReserves(admin,3,missing) success = OK
 CHECK query empty non-null list 3 expected=0 actual=0 = OK
 CALL cancelReserve(alice,missing)
 OUTPUT BusinessException: 预约记录不存在，无法取消。
-CHECK cancelReserve(alice,missing) exception type = OK
+CHECK cancelReserve(alice,missing) common type = OK
 CHECK cancelReserve(alice,missing) message expected=预约记录不存在，无法取消。 actual=预约记录不存在，无法取消。 = OK
 CALL auditReserve(admin,missing,1,null)
 OUTPUT BusinessException: 预约记录不存在，无法审核。
-CHECK auditReserve(admin,missing,1,null) exception type = OK
+CHECK auditReserve(admin,missing,1,null) common type = OK
 CHECK auditReserve(admin,missing,1,null) message expected=预约记录不存在，无法审核。 actual=预约记录不存在，无法审核。 = OK
 CHECK DAO missing id null expected=null actual=null = OK
 PASS empty checks=14
@@ -916,7 +916,7 @@ OUTPUT Result{success=true, msg='预约审核通过。', data=ReserveRecord{reco
 CHECK audit touch [12,14) success = OK
 CALL audit overlap [11,13)
 OUTPUT ResourceOccupiedException: 预约时间冲突：该资源已有已通过的预约。
-CHECK audit overlap [11,13) exception type = OK
+CHECK audit overlap [11,13) common type = OK
 CHECK audit overlap [11,13) message expected=预约时间冲突：该资源已有已通过的预约。 actual=预约时间冲突：该资源已有已通过的预约。 = OK
 CALL reject pending while same resource occupied
 OUTPUT Result{success=true, msg='预约审核驳回。', data=ReserveRecord{recordId='reject', resourceId='r', applicantUsername='alice', applyTime=2026-01-01T00:00, reserveStartTime=2030-12-14T15:00, reserveEndTime=2030-12-14T16:00, status=REJECT, remark='备注', rejectReason='不符合用途', auditTime=2026-11-14T15:51:30.160}}
@@ -997,7 +997,7 @@ stdout 原文：
 CASE submit-failure; java.version=1.8.0_504
 CALL submit reserve with save failure
 OUTPUT BusinessException: 预约数据保存失败，请检查 reserve.txt。
-CHECK submit reserve with save failure exception type = OK
+CHECK submit reserve with save failure common type = OK
 CHECK submit reserve with save failure message expected=预约数据保存失败，请检查 reserve.txt。 actual=预约数据保存失败，请检查 reserve.txt。 = OK
 CHECK failed submit removed from memory expected=0 actual=0 = OK
 CHECK failed submit file unchanged expected= actual= = OK
@@ -1018,7 +1018,7 @@ FILES before reserve.txt=item|r|alice|2026-01-01T00:00|2030-12-14T10:00|2030-12-
 FILES before resource.txt=r|资源r|ROOM|AVAILABLE|一号楼|安静\r\n
 CALL approve-reserve
 OUTPUT BusinessException: 预约数据保存失败，请检查 reserve.txt。
-CHECK approve-reserve exception type = OK
+CHECK approve-reserve common type = OK
 CHECK approve-reserve message expected=预约数据保存失败，请检查 reserve.txt。 actual=预约数据保存失败，请检查 reserve.txt。 = OK
 CHECK failed operation restores status expected=PENDING actual=PENDING = OK
 CHECK failed operation restores reason expected=原有原因|\\ actual=原有原因|\\ = OK
@@ -1045,7 +1045,7 @@ FILES before reserve.txt=item|r|alice|2026-01-01T00:00|2030-12-14T10:00|2030-12-
 FILES before resource.txt=r|资源r|ROOM|AVAILABLE|一号楼|安静\r\n
 CALL approve-resource
 OUTPUT BusinessException: 资源数据保存失败，请检查 resource.txt。
-CHECK approve-resource exception type = OK
+CHECK approve-resource common type = OK
 CHECK approve-resource message expected=资源数据保存失败，请检查 resource.txt。 actual=资源数据保存失败，请检查 resource.txt。 = OK
 CHECK failed operation restores status expected=PENDING actual=PENDING = OK
 CHECK failed operation restores reason expected=原有原因|\\ actual=原有原因|\\ = OK
@@ -1072,7 +1072,7 @@ FILES before reserve.txt=item|r|alice|2026-01-01T00:00|2030-12-14T10:00|2030-12-
 FILES before resource.txt=r|资源r|ROOM|AVAILABLE|一号楼|安静\r\n
 CALL approve-rollback
 OUTPUT BusinessException: 数据保存失败且预约状态恢复失败，请检查 reserve.txt 和 resource.txt。
-CHECK approve-rollback exception type = OK
+CHECK approve-rollback common type = OK
 CHECK approve-rollback message expected=数据保存失败且预约状态恢复失败，请检查 reserve.txt 和 resource.txt。 actual=数据保存失败且预约状态恢复失败，请检查 reserve.txt 和 resource.txt。 = OK
 CHECK failed operation restores status expected=PENDING actual=PENDING = OK
 CHECK failed operation restores reason expected=原有原因|\\ actual=原有原因|\\ = OK
@@ -1100,7 +1100,7 @@ FILES before reserve.txt=item|r|alice|2026-01-01T00:00|2030-12-14T10:00|2030-12-
 FILES before resource.txt=r|资源r|ROOM|AVAILABLE|一号楼|安静\r\n
 CALL reject-reserve
 OUTPUT BusinessException: 预约数据保存失败，请检查 reserve.txt。
-CHECK reject-reserve exception type = OK
+CHECK reject-reserve common type = OK
 CHECK reject-reserve message expected=预约数据保存失败，请检查 reserve.txt。 actual=预约数据保存失败，请检查 reserve.txt。 = OK
 CHECK failed operation restores status expected=PENDING actual=PENDING = OK
 CHECK failed operation restores reason expected=原有原因|\\ actual=原有原因|\\ = OK
@@ -1127,7 +1127,7 @@ FILES before reserve.txt=item|r|alice|2026-01-01T00:00|2030-12-14T10:00|2030-12-
 FILES before resource.txt=r|资源r|ROOM|OCCUPIED|一号楼|安静\r\n
 CALL cancel-reserve
 OUTPUT BusinessException: 预约数据保存失败，请检查 reserve.txt。
-CHECK cancel-reserve exception type = OK
+CHECK cancel-reserve common type = OK
 CHECK cancel-reserve message expected=预约数据保存失败，请检查 reserve.txt。 actual=预约数据保存失败，请检查 reserve.txt。 = OK
 CHECK failed operation restores status expected=PASS actual=PASS = OK
 CHECK failed operation restores reason expected=原有原因|\\ actual=原有原因|\\ = OK
@@ -1154,7 +1154,7 @@ FILES before reserve.txt=item|r|alice|2026-01-01T00:00|2030-12-14T10:00|2030-12-
 FILES before resource.txt=r|资源r|ROOM|OCCUPIED|一号楼|安静\r\n
 CALL cancel-resource
 OUTPUT BusinessException: 资源数据保存失败，请检查 resource.txt。
-CHECK cancel-resource exception type = OK
+CHECK cancel-resource common type = OK
 CHECK cancel-resource message expected=资源数据保存失败，请检查 resource.txt。 actual=资源数据保存失败，请检查 resource.txt。 = OK
 CHECK failed operation restores status expected=PASS actual=PASS = OK
 CHECK failed operation restores reason expected=原有原因|\\ actual=原有原因|\\ = OK
@@ -1181,7 +1181,7 @@ FILES before reserve.txt=item|r|alice|2026-01-01T00:00|2030-12-14T10:00|2030-12-
 FILES before resource.txt=r|资源r|ROOM|OCCUPIED|一号楼|安静\r\n
 CALL cancel-rollback
 OUTPUT BusinessException: 数据保存失败且预约状态恢复失败，请检查 reserve.txt 和 resource.txt。
-CHECK cancel-rollback exception type = OK
+CHECK cancel-rollback common type = OK
 CHECK cancel-rollback message expected=数据保存失败且预约状态恢复失败，请检查 reserve.txt 和 resource.txt。 actual=数据保存失败且预约状态恢复失败，请检查 reserve.txt 和 resource.txt。 = OK
 CHECK failed operation restores status expected=PASS actual=PASS = OK
 CHECK failed operation restores reason expected=原有原因|\\ actual=原有原因|\\ = OK
@@ -1209,7 +1209,7 @@ FILES before reserve.txt=item|r|alice|2026-01-01T00:00|2030-12-14T10:00|2030-12-
 FILES before resource.txt=r|资源r|ROOM|AVAILABLE|一号楼|安静\r\n
 CALL cancel-pending-reserve
 OUTPUT BusinessException: 预约数据保存失败，请检查 reserve.txt。
-CHECK cancel-pending-reserve exception type = OK
+CHECK cancel-pending-reserve common type = OK
 CHECK cancel-pending-reserve message expected=预约数据保存失败，请检查 reserve.txt。 actual=预约数据保存失败，请检查 reserve.txt。 = OK
 CHECK failed operation restores status expected=PENDING actual=PENDING = OK
 CHECK failed operation restores reason expected=原有原因|\\ actual=原有原因|\\ = OK

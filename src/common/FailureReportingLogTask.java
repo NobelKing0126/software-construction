@@ -11,18 +11,18 @@ public final class FailureReportingLogTask implements Runnable {
         this.delegate = delegate;
     }
 
+    static void reportFailure() {
+        if (FAILURE_REPORTED.compareAndSet(false, true)) {
+            System.err.println("操作日志记录失败，业务执行结果不受影响；请管理员检查日志存储配置。");
+        }
+    }
+
     @Override
     public void run() {
         try {
             delegate.run();
         } catch (RuntimeException e) {
             reportFailure();
-        }
-    }
-
-    static void reportFailure() {
-        if (FAILURE_REPORTED.compareAndSet(false, true)) {
-            System.err.println("操作日志记录失败，业务执行结果不受影响；请管理员检查日志存储配置。");
         }
     }
 }
