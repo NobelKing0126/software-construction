@@ -318,9 +318,9 @@ public final class Task20SwingCheck {
     }
 
     private static String captureId(String output, String property) {
-        Matcher matcher = Pattern.compile(property + "='([^']+)'").matcher(output);
+        Matcher matcher = Pattern.compile(property + "=(?:'([^']+)'|([^,}\\s]+))").matcher(output);
         check(matcher.find(), "missing " + property + " in GUI result");
-        return matcher.group(1);
+        return matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
     }
 
     private static void click(Window window, String text) throws Exception {
