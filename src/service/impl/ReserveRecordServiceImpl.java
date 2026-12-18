@@ -38,8 +38,7 @@ public class ReserveRecordServiceImpl implements ReserveRecordService {
     private static Map<ReserveQueryField, Function<String, Predicate<ReserveRecord>>>
     queryStrategies() {
         Map<ReserveQueryField, Function<String, Predicate<ReserveRecord>>> strategies =
-                new EnumMap<ReserveQueryField,
-                        Function<String, Predicate<ReserveRecord>>>(ReserveQueryField.class);
+                new EnumMap<>(ReserveQueryField.class);
         strategies.put(ReserveQueryField.RESOURCE_ID,
                 value -> record -> value.equals(record.getResourceId()));
         strategies.put(ReserveQueryField.APPLICANT,

@@ -39,14 +39,10 @@ final class AdminPanel extends PanelSupport {
         fields.add(statusRow);
         JPanel actions = actions();
         JButton all = button("全部资源", () -> run(() -> resources.queryAllResources(user)));
-        JButton byName = button("按名称查询", () -> {
-            String value = name.getText();
-            run(() -> resources.queryResourcesByName(user, value));
-        });
-        JButton byId = button("按 ID 查询", () -> {
-            String value = id.getText();
-            run(() -> resources.queryResourceById(user, value));
-        });
+        JButton byName = queryButton("按名称查询", name,
+                value -> resources.queryResourcesByName(user, value));
+        JButton byId = queryButton("按 ID 查询", id,
+                value -> resources.queryResourceById(user, value));
         JButton add = button("新增资源", () -> {
             String n = name.getText(), t = type.getText(), l = location.getText(), d = description.getText();
             run(() -> resources.addResource(user, n, t, l, d));

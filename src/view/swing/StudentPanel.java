@@ -26,14 +26,10 @@ final class StudentPanel extends PanelSupport {
         JPanel actions = actions();
         JButton available = button("可预约资源",
                 () -> run(() -> resources.queryAvailableResources(user)));
-        JButton byName = button("按名称查询", () -> {
-            String value = keyword.getText();
-            run(() -> resources.queryResourcesByName(user, value));
-        });
-        JButton byId = button("按 ID 查询", () -> {
-            String value = id.getText();
-            run(() -> resources.queryResourceById(user, value));
-        });
+        JButton byName = queryButton("按名称查询", keyword,
+                value -> resources.queryResourcesByName(user, value));
+        JButton byId = queryButton("按 ID 查询", id,
+                value -> resources.queryResourceById(user, value));
         actions.add(available);
         actions.add(byName);
         actions.add(byId);

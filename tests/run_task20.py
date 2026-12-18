@@ -11,7 +11,6 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 JDK = Path(r"C:\Users\22614\AppData\Local\Programs\Temurin8\jdk8u504-b01")
-LOMBOK = ROOT / "lib" / "lombok-1.18.30.jar"
 DATA_FILES = ("user.txt", "resource.txt", "reserve.txt", "operation_log.txt")
 
 
@@ -53,8 +52,7 @@ def main():
         return 2
     sources = sorted((source / "src").rglob("*.java"))
     sources.append(source / "tests" / "Task20SwingCheck.java")
-    command = [javac, "-encoding", "UTF-8", "-cp", LOMBOK,
-               "-processorpath", LOMBOK, "-d", classes, *sources]
+    command = [javac, "-encoding", "UTF-8", "-d", classes, *sources]
     compiled = run(command, out)
     (out / "compile.stdout").write_text(compiled.stdout, encoding="utf-8")
     (out / "compile.stderr").write_text(compiled.stderr, encoding="utf-8")

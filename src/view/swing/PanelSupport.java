@@ -112,6 +112,13 @@ abstract class PanelSupport extends JPanel {
         return new JPanel(new FlowLayout(FlowLayout.LEFT));
     }
 
+    protected JButton queryButton(String text, JTextField field, Function<String, Result<?>> query) {
+        return button(text, () -> {
+            String value = field.getText();
+            run(() -> query.apply(value));
+        });
+    }
+
     protected void run(Callable<Result<?>> action) {
         output.setText("正在处理，请稍候…");
         JComponent controls = getRootPane() == null ? this
@@ -128,8 +135,7 @@ abstract class PanelSupport extends JPanel {
         Object data = result.getData();
         if (!result.isSuccess() || data == null) {
             output.setText(result.getMsg());
-        } else if (data instanceof List<?>) {
-            List<?> entries = (List<?>) data;
+        } else if (data instanceof List<?> entries) {
             if (entries.isEmpty()) output.setText(result.getMsg() + "\n（无记录）");
             else {
                 StringBuilder lines = new StringBuilder();

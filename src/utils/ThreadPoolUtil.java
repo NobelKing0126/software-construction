@@ -13,16 +13,11 @@ public final class ThreadPoolUtil {
     private static final int CORE_SIZE = 2, MAX_SIZE = 4, QUEUE_SIZE = 128;
     private static final long KEEP_ALIVE_SECONDS = 60L, WAIT_SECONDS = 10L;
     private static final String THREAD_PREFIX = "async-worker-";
-    private static final ThreadPoolUtil INSTANCE = new ThreadPoolUtil();
     private static final AtomicInteger THREAD_NUMBER = new AtomicInteger();
     private static final Object PENDING_LOCK = new Object();
     private static int pending;
 
     private ThreadPoolUtil() {
-    }
-
-    public static ThreadPoolUtil getInstance() {
-        return INSTANCE;
     }
 
     public static boolean submit(Runnable task) {

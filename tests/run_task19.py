@@ -10,7 +10,6 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 JDK = Path(r"C:\Users\22614\AppData\Local\Programs\Temurin8\jdk8u504-b01")
-LOMBOK = ROOT / "lib" / "lombok-1.18.30.jar"
 SCENARIOS = (
     "file", "missing-config", "invalid-config", "empty-files",
     "corrupt-user", "corrupt-reserve", "corrupt-log",
@@ -48,8 +47,7 @@ def main():
         print("需要实际 Temurin JDK 8。")
         return 2
     sources = sorted(args.source_root.resolve().rglob("*.java"))
-    command = [javac, "-encoding", "UTF-8", "-cp", LOMBOK,
-               "-processorpath", LOMBOK, "-d", classes,
+    command = [javac, "-encoding", "UTF-8", "-d", classes,
                *sources, ROOT / "tests" / "Task19StorageCheck.java"]
     compiled = run(command, output)
     (output / "compile.stdout").write_text(compiled.stdout, encoding="utf-8")
