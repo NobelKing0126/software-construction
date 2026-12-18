@@ -11,6 +11,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_JDK = Path(r"C:\Users\22614\AppData\Local\Programs\Temurin8\jdk8u504-b01")
+LOMBOK = ROOT / "lib" / "lombok-1.18.30.jar"
 KNOWN_SCENARIOS = ["register-rollback", "resource-add-rollback", "resource-modify-rollback", "resource-delete-rollback", "null-validation", "data-access-cause", "dao-partial-save", "readonly-delete-rollback"]
 BUSINESS_SCENARIOS = ["users", "resources", "permissions", "reservations", "history", "escaping", "dao-contracts",
                       "reserve-submit-rollback", "reserve-approve-record-rollback", "reserve-approve-resource-rollback",
@@ -54,7 +55,8 @@ def main():
         print("This regression suite requires an actual JDK 8; select one with --java-home.")
         return 2
     source_list = sorted(args.source_root.resolve().rglob("*.java")) + [ROOT / "tests" / "RegressionDriver.java"]
-    compile_result = run([javac, "-encoding", "UTF-8", "-d", classes, *source_list], output)
+    compile_result = run([javac, "-encoding", "UTF-8", "-cp", LOMBOK,
+                          "-processorpath", LOMBOK, "-d", classes, *source_list], output)
     (output / "compile.log").write_text(compile_result.stdout + compile_result.stderr, encoding="utf-8")
     if compile_result.returncode:
         print(compile_result.stderr)
