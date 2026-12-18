@@ -7,50 +7,44 @@ import entity.User;
 import enums.ResourceStatus;
 import enums.UserRole;
 
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.Set;
+
 final class ResourceConsole {
+    private static final Set<UserRole> ADMIN = Collections.unmodifiableSet(EnumSet.of(UserRole.ADMIN));
+    private static final Set<UserRole> STUDENT =
+            Collections.unmodifiableSet(EnumSet.of(UserRole.STUDENT));
+    private static final Set<UserRole> BOTH = Collections.unmodifiableSet(
+            EnumSet.of(UserRole.ADMIN, UserRole.STUDENT));
     private final ResourceController controller;
 
     ResourceConsole(ResourceController controller) {
         this.controller = controller;
     }
 
-    boolean handleChoice(ConsoleInput input, User user, String choice) {
-        if ("2".equals(choice) || "3".equals(choice) || "4".equals(choice)) {
-            Result<Void> access = controller.requireAdminAccess(user);
-            if (!access.isSuccess()) {
-                ConsoleOutput.showResult(access);
-                return true;
-            }
-        }
+    void register(ConsoleMenu menu, ConsoleInput input, User user) {
+        menu.add("新增资源", ADMIN, controller::requireAdminAccess,
+                () -> show(readAndAddResource(input, user)));
+        menu.add("查询可预约资源", STUDENT, null,
+                () -> show(controller.queryAvailableResources(user)));
+        menu.add("查询全部资源", ADMIN, controller::requireAdminAccess,
+                () -> show(controller.queryAllResources(user)));
+        menu.add("修改资源", ADMIN, controller::requireAdminAccess,
+                () -> show(readAndModifyResource(input, user)));
+        menu.add("删除资源", ADMIN, controller::requireAdminAccess,
+                () -> show(controller.deleteResource(user,
+                        input.readText("请输入要删除的资源 ID："))));
+        menu.add("按名称查询资源", BOTH, null,
+                () -> show(controller.queryResourcesByName(user,
+                        input.readText("请输入资源名称关键词："))));
+        menu.add("按 ID 查询资源", BOTH, null,
+                () -> show(controller.queryResourceById(user,
+                        input.readText("请输入资源 ID："))));
+    }
 
-        Result<?> result;
-        switch (choice) {
-            case "1":
-                result = user.getRole() == UserRole.ADMIN
-                        ? readAndAddResource(input, user)
-                        : controller.queryAvailableResources(user);
-                break;
-            case "2":
-                result = controller.queryAllResources(user);
-                break;
-            case "3":
-                result = readAndModifyResource(input, user);
-                break;
-            case "4":
-                result = controller.deleteResource(user, input.readText("请输入要删除的资源 ID："));
-                break;
-            case "5":
-                result = controller.queryResourcesByName(user,
-                        input.readText("请输入资源名称关键词："));
-                break;
-            case "6":
-                result = controller.queryResourceById(user, input.readText("请输入资源 ID："));
-                break;
-            default:
-                return false;
-        }
+    private void show(Result<?> result) {
         ConsoleOutput.showResult(result);
-        return true;
     }
 
     private Result<CampusResource> readAndAddResource(ConsoleInput input, User user) {
@@ -70,7 +64,7 @@ final class ResourceConsole {
         String name = input.readText("请输入新的资源名称：");
         String type = input.readText("请输入新的资源类型：");
         String location = input.readText("请输入新的资源位置：");
-        ResourceStatus status = input.readResourceStatus("请输入新的资源状态：");
+        ResourceStatus status = input.readResourceStatus();
         return controller.modifyResource(user, id, name, type, location, status);
     }
 }

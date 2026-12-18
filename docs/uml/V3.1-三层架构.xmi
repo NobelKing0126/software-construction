@@ -267,7 +267,7 @@
         <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="lit_CANCEL" name="CANCEL" />
       </packagedElement>
     </packagedElement>
-    <packagedElement xmi:type="uml:Package" xmi:id="pkg_exception" name="exception">
+    <packagedElement xmi:type="uml:Package" xmi:id="pkg_exception" name="common">
       <ownedComment xmi:type="uml:Comment" xmi:id="comment_pkg_exception">
         <body>现有自定义业务异常。</body>
       </ownedComment>

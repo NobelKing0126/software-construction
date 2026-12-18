@@ -1,46 +1,31 @@
 package view;
 
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-
-import common.BusinessException;
 import common.Result;
+import common.exception.BusinessException;
 import controller.ReserveController;
 import entity.ResourceStatDTO;
-import entity.UserReserveStatDTO;
 import entity.User;
+import entity.UserReserveStatDTO;
 import enums.ReserveStatus;
+import enums.UserRole;
+
+import java.util.*;
 
 // Guide reference code. Target runtime: Temurin JDK 8 (1.8.0_504).
 final class StatisticsConsole {
+    private static final double PERCENT_SCALE = 100;
+    private static final Set<UserRole> ADMIN = Collections.unmodifiableSet(EnumSet.of(UserRole.ADMIN));
     private final ReserveController controller = new ReserveController();
 
-    boolean handleChoice(ConsoleInput input, User user, String choice) {
-        if (!"14".equals(choice) && !"15".equals(choice)
-                && !"16".equals(choice) && !"17".equals(choice)) {
-            return false;
-        }
-        Result<Void> access = controller.requireAdminReserveAccess(user);
-        if (!access.isSuccess()) {
-            ConsoleOutput.showResult(access);
-            return true;
-        }
-        switch (choice) {
-            case "14":
-                showResourceStats(controller.queryResourceStats(user));
-                break;
-            case "15":
-                showResourceStats(controller.queryHotResources(user, readTopN(input)));
-                break;
-            case "16":
-                showUserStats(controller.queryUserStats(user));
-                break;
-            default:
-                showStatusSummary(controller.queryStatusSummary(user));
-                break;
-        }
-        return true;
+    void register(ConsoleMenu menu, ConsoleInput input, User user) {
+        menu.add("资源使用统计", ADMIN, controller::requireAdminReserveAccess,
+                () -> showResourceStats(controller.queryResourceStats(user)));
+        menu.add("热门资源排行", ADMIN, controller::requireAdminReserveAccess,
+                () -> showResourceStats(controller.queryHotResources(user, readTopN(input))));
+        menu.add("用户预约统计", ADMIN, controller::requireAdminReserveAccess,
+                () -> showUserStats(controller.queryUserStats(user)));
+        menu.add("预约状态汇总", ADMIN, controller::requireAdminReserveAccess,
+                () -> showStatusSummary(controller.queryStatusSummary(user)));
     }
 
     private int readTopN(ConsoleInput input) {
@@ -66,7 +51,7 @@ final class StatisticsConsole {
             System.out.printf(Locale.ROOT, "%s | %s | %d | %d | %d | %d | %.2f%%%n",
                     item.getResourceId(), item.getResourceName(), item.getTotalApplyCount(),
                     item.getPassCount(), item.getRejectCount(), item.getCancelCount(),
-                    item.getPassRate() * 100);
+                    item.getPassRate() * PERCENT_SCALE);
         }
     }
 

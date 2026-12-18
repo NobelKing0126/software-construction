@@ -1,22 +1,15 @@
 package view.swing;
 
-import java.awt.Component;
-import java.awt.Container;
+import common.Result;
+import common.exception.BusinessException;
+import common.exception.DataAccessException;
+
+import javax.swing.*;
+import javax.swing.text.JTextComponent;
+import java.awt.*;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
-
-import javax.swing.AbstractButton;
-import javax.swing.JComboBox;
-import javax.swing.JComponent;
-import javax.swing.JLabel;
-import javax.swing.JTabbedPane;
-import javax.swing.SwingWorker;
-import javax.swing.text.JTextComponent;
-
-import common.BusinessException;
-import common.DataAccessException;
-import common.Result;
 
 // Controller calls may load files or use JDBC, so every call runs off the event thread.
 final class SwingTasks {
@@ -65,7 +58,9 @@ final class SwingTasks {
     }
 
     private static void setEnabled(Component component, boolean enabled) {
-        if (component instanceof AbstractButton || component instanceof JTextComponent
+        boolean readOnlyOutput = component instanceof JTextArea
+                && !((JTextArea) component).isEditable();
+        if (component instanceof AbstractButton || component instanceof JTextComponent && !readOnlyOutput
                 || component instanceof JComboBox || component instanceof JTabbedPane) {
             component.setEnabled(enabled);
         }

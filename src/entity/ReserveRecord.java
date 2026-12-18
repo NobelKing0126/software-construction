@@ -1,8 +1,8 @@
 package entity;
 
-import java.time.LocalDateTime;
-
 import enums.ReserveStatus;
+
+import java.time.LocalDateTime;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public class ReserveRecord {
@@ -21,8 +21,8 @@ public class ReserveRecord {
     }
 
     public ReserveRecord(String recordId, String resourceId, String applicantUsername,
-            LocalDateTime applyTime, LocalDateTime reserveStartTime,
-            LocalDateTime reserveEndTime, ReserveStatus status, String remark) {
+                         LocalDateTime applyTime, LocalDateTime reserveStartTime,
+                         LocalDateTime reserveEndTime, ReserveStatus status, String remark) {
         this.recordId = recordId;
         this.resourceId = resourceId;
         this.applicantUsername = applicantUsername;

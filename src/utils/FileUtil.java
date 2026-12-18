@@ -4,37 +4,31 @@ import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AccessDeniedException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
+import java.nio.file.*;
 import java.util.ArrayList;
 import java.util.List;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public final class FileUtil {
-    private static final char SEPARATOR = '|';
-
     private FileUtil() {
     }
 
-    public static List<String[]> readRecords(String fileName) throws IOException {
+    public static List<String> readLines(String fileName) throws IOException {
         Path file = Paths.get(fileName);
         if (!Files.exists(file)) {
             Files.createFile(file);
         }
-        List<String[]> records = new ArrayList<String[]>();
+        List<String> lines = new ArrayList<>();
         try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             String line;
             while ((line = reader.readLine()) != null) {
-                records.add(splitRecord(line));
+                lines.add(line);
             }
         }
-        return records;
+        return lines;
     }
 
-    public static void writeRecords(String fileName, List<String[]> records) throws IOException {
+    public static void writeLines(String fileName, List<String> lines) throws IOException {
         Path target = Paths.get(fileName).toAbsolutePath();
         // 原子替换也必须尊重目标文件的只读属性。
         if (Files.exists(target) && !Files.isWritable(target)) {
@@ -43,8 +37,9 @@ public final class FileUtil {
         Path temporary = Files.createTempFile(target.getParent(), target.getFileName() + ".", ".tmp");
         try {
             try (BufferedWriter writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
-                for (String[] fields : records) {
-                    writeRecord(writer, fields);
+                for (String line : lines) {
+                    writer.write(line);
+                    writer.newLine();
                 }
             }
             // 不支持原子移动时直接失败，不能退回会破坏原文件的覆盖写入。
@@ -59,67 +54,32 @@ public final class FileUtil {
         }
     }
 
-    private static void writeRecord(BufferedWriter writer, String... fields) throws IOException {
-        for (int i = 0; i < fields.length; i++) {
-            if (i > 0) {
-                writer.write(SEPARATOR);
-            }
-            writer.write(escape(fields[i]));
+    public static void appendLine(String fileName, String line) throws IOException {
+        Path file = Paths.get(fileName);
+        if (Files.notExists(file)) {
+            Files.createFile(file);
         }
-        writer.newLine();
+        boolean separate = Files.size(file) > 0 && !endsWithLineBreak(file);
+        try (BufferedWriter writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.APPEND)) {
+            if (separate) {
+                writer.newLine();
+            }
+            writer.write(line);
+            writer.newLine();
+        }
     }
 
-    private static String escape(String value) {
-        StringBuilder escaped = new StringBuilder();
-        for (int i = 0; i < value.length(); i++) {
-            char character = value.charAt(i);
-            if (character == '\\') {
-                escaped.append("\\\\");
-            } else if (character == SEPARATOR) {
-                escaped.append('\\').append(SEPARATOR);
-            } else if (character == '\r') {
-                escaped.append("\\r");
-            } else if (character == '\n') {
-                escaped.append("\\n");
-            } else {
-                escaped.append(character);
+    public static boolean endsWithLineBreak(Path file) throws IOException {
+        try (java.nio.channels.SeekableByteChannel channel =
+                     Files.newByteChannel(file, java.nio.file.StandardOpenOption.READ)) {
+            if (channel.size() == 0) {
+                return false;
             }
+            java.nio.ByteBuffer last = java.nio.ByteBuffer.allocate(1);
+            channel.position(channel.size() - 1);
+            channel.read(last);
+            return last.array()[0] == '\n' || last.array()[0] == '\r';
         }
-        return escaped.toString();
-    }
-
-    private static String[] splitRecord(String line) throws IOException {
-        List<String> fields = new ArrayList<String>();
-        StringBuilder field = new StringBuilder();
-        boolean escaped = false;
-
-        for (int i = 0; i < line.length(); i++) {
-            char character = line.charAt(i);
-            if (escaped) {
-                if (character == 'r') {
-                    field.append('\r');
-                } else if (character == 'n') {
-                    field.append('\n');
-                } else if (character == SEPARATOR || character == '\\') {
-                    field.append(character);
-                } else {
-                    throw new IOException("数据文件转义格式错误。");
-                }
-                escaped = false;
-            } else if (character == '\\') {
-                escaped = true;
-            } else if (character == SEPARATOR) {
-                fields.add(field.toString());
-                field.setLength(0);
-            } else {
-                field.append(character);
-            }
-        }
-
-        if (escaped) {
-            throw new IOException("数据文件转义格式错误。");
-        }
-        fields.add(field.toString());
-        return fields.toArray(new String[fields.size()]);
     }
 }

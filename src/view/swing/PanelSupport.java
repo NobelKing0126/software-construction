@@ -1,37 +1,45 @@
 package view.swing;
 
-import java.awt.BorderLayout;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
+import common.Result;
+import controller.UserController;
+import entity.OperationLogRecord;
+
+import javax.swing.*;
+import java.awt.*;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
-
-import javax.swing.BoxLayout;
-import javax.swing.JComponent;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTabbedPane;
-import javax.swing.JTextArea;
-import javax.swing.JTextField;
-
-import common.Result;
-import entity.OperationLogRecord;
+import java.util.function.Function;
 
 abstract class PanelSupport extends JPanel {
+    static final int LAYOUT_GAP = 8;
+    static final int SHORT_FIELD_COLUMNS = 8;
+    static final int MEDIUM_FIELD_COLUMNS = 18;
+    static final int KEYWORD_FIELD_COLUMNS = 28;
+    static final int WIDE_FIELD_COLUMNS = 30;
+    static final int REMARK_FIELD_COLUMNS = 36;
+    static final int ID_FIELD_COLUMNS = 38;
+    private static final int OUTPUT_WIDTH = 850;
+    private static final int OUTPUT_HEIGHT = 260;
+    private static final Map<Class<?>, Function<Object, String>> FORMATTERS =
+            Collections.singletonMap(
+                    OperationLogRecord.class, value -> compactLog((OperationLogRecord) value));
+    private static final Object USER_CONTROLLER_LOCK = new Object();
+    private static UserController sharedUserController;
+    protected final JTabbedPane tabs = new JTabbedPane();
     private final JLabel status = new JLabel("请选择操作。");
     private final JTextArea output = new JTextArea();
-    protected final JTabbedPane tabs = new JTabbedPane();
 
     PanelSupport(String title) {
-        super(new BorderLayout(8, 8));
+        super(new BorderLayout(LAYOUT_GAP, LAYOUT_GAP));
         add(new JLabel(title), BorderLayout.NORTH);
         output.setEditable(false);
         output.setLineWrap(true);
         output.setWrapStyleWord(true);
         JScrollPane scroll = new JScrollPane(output);
-        scroll.setPreferredSize(new Dimension(850, 260));
+        scroll.setPreferredSize(new Dimension(OUTPUT_WIDTH, OUTPUT_HEIGHT));
         JPanel lower = new JPanel(new BorderLayout());
         lower.add(scroll, BorderLayout.CENTER);
         lower.add(status, BorderLayout.SOUTH);
@@ -39,17 +47,56 @@ abstract class PanelSupport extends JPanel {
         add(lower, BorderLayout.SOUTH);
     }
 
-    protected JPanel fields() {
+    static JPanel form() {
         JPanel panel = new JPanel();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         return panel;
     }
 
-    protected JTextField field(JPanel panel, String label, int columns) {
-        JTextField input = new JTextField(columns);
+    static JPanel formRow(String label, JTextField field) {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT));
         row.add(new JLabel(label));
-        row.add(input);
+        row.add(field);
+        return row;
+    }
+
+    static String consumePassword(JPasswordField field) {
+        char[] secret = field.getPassword();
+        String value = new String(secret);
+        Arrays.fill(secret, '\0');
+        field.setText("");
+        return value;
+    }
+
+    static UserController userController() {
+        synchronized (USER_CONTROLLER_LOCK) {
+            if (sharedUserController == null) sharedUserController = new UserController();
+            return sharedUserController;
+        }
+    }
+
+    static JButton button(String text, Runnable action) {
+        JButton button = new JButton(text);
+        button.addActionListener(event -> action.run());
+        return button;
+    }
+
+    static <E extends Enum<E>> JComboBox<E> comboBox(Class<E> type) {
+        return new JComboBox<>(type.getEnumConstants());
+    }
+
+    private static String compactLog(OperationLogRecord log) {
+        return log.getOperateTime() + "  " + log.getUsername() + "  "
+                + log.getOperationDesc() + "  " + log.getResultInfo();
+    }
+
+    protected JPanel fields() {
+        return form();
+    }
+
+    protected JTextField field(JPanel panel, String label, int columns) {
+        JTextField input = new JTextField(columns);
+        JPanel row = formRow(label, input);
         panel.add(row);
         return input;
     }
@@ -63,6 +110,13 @@ abstract class PanelSupport extends JPanel {
 
     protected JPanel actions() {
         return new JPanel(new FlowLayout(FlowLayout.LEFT));
+    }
+
+    protected JButton queryButton(String text, JTextField field, Function<String, Result<?>> query) {
+        return button(text, () -> {
+            String value = field.getText();
+            run(() -> query.apply(value));
+        });
     }
 
     protected void run(Callable<Result<?>> action) {
@@ -81,11 +135,9 @@ abstract class PanelSupport extends JPanel {
         Object data = result.getData();
         if (!result.isSuccess() || data == null) {
             output.setText(result.getMsg());
-        } else if (data instanceof List<?>) {
-            List<?> entries = (List<?>) data;
-            if (entries.isEmpty()) {
-                output.setText(result.getMsg() + "\n（无记录）");
-            } else {
+        } else if (data instanceof List<?> entries) {
+            if (entries.isEmpty()) output.setText(result.getMsg() + "\n（无记录）");
+            else {
                 StringBuilder lines = new StringBuilder();
                 lines.append(result.getMsg()).append('\n');
                 for (Object entry : entries) {
@@ -102,11 +154,7 @@ abstract class PanelSupport extends JPanel {
     }
 
     private String format(Object data) {
-        if (data instanceof OperationLogRecord) {
-            OperationLogRecord log = (OperationLogRecord) data;
-            return log.getOperateTime() + "  " + log.getUsername() + "  "
-                    + log.getOperationDesc() + "  " + log.getResultInfo();
-        }
-        return String.valueOf(data);
+        Function<Object, String> formatter = FORMATTERS.get(data.getClass());
+        return formatter == null ? String.valueOf(data) : formatter.apply(data);
     }
 }

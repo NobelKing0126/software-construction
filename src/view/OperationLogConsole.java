@@ -1,39 +1,31 @@
 package view;
 
-import java.util.List;
-
 import common.Result;
 import controller.OperationLogController;
 import entity.OperationLogRecord;
 import entity.User;
+import enums.UserRole;
 
-// Target runtime: Temurin JDK 8 (1.8.0_504).
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
 final class OperationLogConsole {
+    private static final Set<UserRole> ADMIN = Collections.unmodifiableSet(EnumSet.of(UserRole.ADMIN));
     private final OperationLogController controller = new OperationLogController();
 
-    boolean handleChoice(ConsoleInput input, User user, String choice) {
-        if (!"18".equals(choice) && !"19".equals(choice)) {
-            return false;
-        }
-        Result<Void> access = controller.requireAdminAccess(user);
-        if (!access.isSuccess()) {
-            ConsoleOutput.showResult(access);
-            return true;
-        }
-        if ("18".equals(choice)) {
-            showLogs(controller.queryAllLogs(user));
-        } else {
-            String username = input.readText("请输入查询用户名：");
-            showLogs(controller.queryLogsByUsername(user, username));
-        }
-        return true;
+    void register(ConsoleMenu menu, User user, ConsoleInput input) {
+        menu.add("查看全部操作日志", ADMIN, controller::requireAdminAccess,
+                () -> showLogs(controller.queryAllLogs(user)));
+        menu.add("按用户名查询操作日志", ADMIN, controller::requireAdminAccess,
+                () -> showLogs(controller.queryLogsByUsername(user,
+                        input.readText("请输入查询用户名："))));
     }
 
     private void showLogs(Result<List<OperationLogRecord>> result) {
         System.out.println(result.getMsg());
-        if (!result.isSuccess()) {
-            return;
-        }
+        if (!result.isSuccess()) return;
         for (OperationLogRecord record : result.getData()) {
             System.out.println("日志 ID：" + record.getLogId());
             System.out.println("操作用户：" + record.getUsername());

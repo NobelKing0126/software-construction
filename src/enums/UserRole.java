@@ -11,10 +11,6 @@ public enum UserRole {
         this.code = code;
     }
 
-    public String getCode() {
-        return code;
-    }
-
     public static UserRole fromCode(String code) {
         for (UserRole role : values()) {
             if (role.code.equals(code)) {
@@ -22,5 +18,9 @@ public enum UserRole {
             }
         }
         throw new IllegalArgumentException("未知用户角色：" + code);
+    }
+
+    public String getCode() {
+        return code;
     }
 }

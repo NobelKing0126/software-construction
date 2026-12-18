@@ -1,69 +1,48 @@
 package view;
 
-import java.time.LocalDateTime;
-import java.util.List;
-
 import controller.ReserveController;
 import entity.ReserveRecord;
 import entity.User;
 import enums.AuditDecision;
 import enums.ReserveQueryField;
+import enums.UserRole;
+
+import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
 
 final class ReserveConsole {
+    private static final Set<UserRole> ADMIN = Collections.unmodifiableSet(EnumSet.of(UserRole.ADMIN));
+    private static final Set<UserRole> STUDENT =
+            Collections.unmodifiableSet(EnumSet.of(UserRole.STUDENT));
     private final ReserveController controller;
 
     ReserveConsole(ReserveController controller) {
         this.controller = controller;
     }
 
-    boolean handleChoice(ConsoleInput input, User user, String choice) {
-        common.Result<Void> access;
-        switch (choice) {
-            case "7":
-            case "8":
-            case "9":
-            case "13":
-                access = controller.requireAdminReserveAccess(user);
-                break;
-            case "10":
-            case "11":
-            case "12":
-                access = controller.requireStudentAccess(user);
-                break;
-            default:
-                return false;
-        }
-        if (!access.isSuccess()) {
-            ConsoleOutput.showResult(access);
-            return true;
-        }
+    void register(ConsoleMenu menu, ConsoleInput input, User user) {
+        menu.add("查询全部预约", ADMIN, controller::requireAdminReserveAccess,
+                () -> show(controller.queryAllReserves(user)));
+        menu.add("按记录 ID 审核预约", ADMIN, controller::requireAdminReserveAccess,
+                () -> show(readAndAuditReserve(input, user)));
+        menu.add("按条件查询预约", ADMIN, controller::requireAdminReserveAccess,
+                () -> show(readAndQueryReserves(input, user)));
+        menu.add("查看全部待审核预约", ADMIN, controller::requireAdminReserveAccess,
+                () -> show(controller.queryPendingReserves(user)));
+        menu.add("提交预约申请", STUDENT, controller::requireStudentAccess,
+                () -> show(readAndSubmitReserve(input, user)));
+        menu.add("查询我的预约", STUDENT, controller::requireStudentAccess,
+                () -> show(controller.queryMyReserves(user)));
+        menu.add("取消我的预约", STUDENT, controller::requireStudentAccess,
+                () -> show(controller.cancelReserve(user,
+                        input.readText("请输入要取消的预约记录 ID："))));
+    }
 
-        common.Result<?> result;
-        switch (choice) {
-            case "7":
-                result = controller.queryAllReserves(user);
-                break;
-            case "8":
-                result = readAndAuditReserve(input, user);
-                break;
-            case "9":
-                result = readAndQueryReserves(input, user);
-                break;
-            case "13":
-                result = controller.queryPendingReserves(user);
-                break;
-            case "10":
-                result = readAndSubmitReserve(input, user);
-                break;
-            case "11":
-                result = controller.queryMyReserves(user);
-                break;
-            default:
-                result = controller.cancelReserve(user, input.readText("请输入要取消的预约记录 ID："));
-                break;
-        }
+    private void show(common.Result<?> result) {
         ConsoleOutput.showResult(result);
-        return true;
     }
 
     private common.Result<ReserveRecord> readAndSubmitReserve(ConsoleInput input, User user) {
@@ -76,7 +55,7 @@ final class ReserveConsole {
 
     private common.Result<ReserveRecord> readAndAuditReserve(ConsoleInput input, User user) {
         String recordId = input.readText("请输入要审核的预约记录 ID：");
-        AuditDecision decision = input.readAuditDecision("请选择审核结果（1. 通过  2. 驳回）：");
+        AuditDecision decision = input.readAuditDecision();
         String rejectReason = "";
         if (decision == AuditDecision.REJECT) {
             rejectReason = input.readRaw("请输入驳回原因：");
@@ -85,8 +64,7 @@ final class ReserveConsole {
     }
 
     private common.Result<List<ReserveRecord>> readAndQueryReserves(ConsoleInput input, User user) {
-        ReserveQueryField field = input.readReserveQueryField(
-                "查询条件（1. 资源 ID  2. 申请人  3. 预约状态）：");
+        ReserveQueryField field = input.readReserveQueryField();
         return controller.queryReserves(user, field, input.readText("请输入查询值："));
     }
 }

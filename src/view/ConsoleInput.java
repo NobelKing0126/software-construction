@@ -1,26 +1,32 @@
 package view;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
-import java.time.format.ResolverStyle;
-import java.util.Scanner;
-
+import common.exception.BusinessException;
+import common.exception.InvalidResourceStatusException;
 import enums.AuditDecision;
 import enums.ReserveQueryField;
 import enums.ResourceStatus;
-import common.BusinessException;
-import common.InvalidResourceStatusException;
+import utils.TextUtil;
+
+import java.io.Serial;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.Scanner;
+import java.util.function.Function;
 
 // Compiled and verified with Temurin JDK 8 (1.8.0_504).
 public final class ConsoleInput {
-    private static final DateTimeFormatter RESERVE_TIME_FORMAT =
-            DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm").withResolverStyle(ResolverStyle.STRICT);
-
     private final Scanner scanner;
 
     public ConsoleInput(Scanner scanner) {
         this.scanner = scanner;
+    }
+
+    private static String statusOptions() {
+        StringBuilder options = new StringBuilder();
+        for (ResourceStatus status : ResourceStatus.values()) {
+            options.append(options.isEmpty() ? "" : "、").append(status.name());
+        }
+        return options.toString();
     }
 
     public String readText(String prompt) {
@@ -42,47 +48,52 @@ public final class ConsoleInput {
     LocalDateTime readReserveTime(String prompt) {
         String value = readText(prompt);
         try {
-            return LocalDateTime.parse(value, RESERVE_TIME_FORMAT);
+            return TextUtil.parseDateTime(value);
         } catch (DateTimeParseException e) {
             throw new BusinessException("时间格式错误，请使用 yyyy-MM-dd HH:mm，并输入有效日期和时间。");
         }
     }
 
-    ResourceStatus readResourceStatus(String prompt) {
-        String value = readText(prompt);
+    ResourceStatus readResourceStatus() {
+        String value = readText("请输入新的资源状态：");
         try {
             return ResourceStatus.valueOf(value);
         } catch (IllegalArgumentException e) {
-            throw new InvalidResourceStatusException("资源状态无效，请输入 AVAILABLE、OCCUPIED 或 DISABLED。");
+            throw new InvalidResourceStatusException("资源状态无效，请输入 "
+                    + statusOptions() + "。");
         }
     }
 
-    AuditDecision readAuditDecision(String prompt) {
-        String value = readText(prompt);
-        if ("1".equals(value)) {
-            return AuditDecision.APPROVE;
-        }
-        if ("2".equals(value)) {
-            return AuditDecision.REJECT;
-        }
-        throw new BusinessException("审核选项无效，请输入 1 或 2。");
+    AuditDecision readAuditDecision() {
+        return readEnumChoice("请选择审核结果", AuditDecision.class, AuditDecision::getLabel);
     }
 
-    ReserveQueryField readReserveQueryField(String prompt) {
-        String value = readText(prompt);
-        if ("1".equals(value)) {
-            return ReserveQueryField.RESOURCE_ID;
+    ReserveQueryField readReserveQueryField() {
+        return readEnumChoice("查询条件", ReserveQueryField.class, ReserveQueryField::getLabel);
+    }
+
+    private <E extends Enum<E>> E readEnumChoice(String title, Class<E> type,
+                                                 Function<E, String> labels) {
+        E[] values = type.getEnumConstants();
+        StringBuilder prompt = new StringBuilder(title).append('（');
+        for (int i = 0; i < values.length; i++) {
+            prompt.append(i == 0 ? "" : "  ").append(i + 1).append(". ")
+                    .append(labels.apply(values[i]));
         }
-        if ("2".equals(value)) {
-            return ReserveQueryField.APPLICANT;
+        String value = readText(prompt.append("）：").toString());
+        try {
+            int index = Integer.parseInt(value);
+            if (index >= 1 && index <= values.length) {
+                return values[index - 1];
+            }
+        } catch (NumberFormatException ignored) {
+            // The common invalid-choice message below is intentionally input-neutral.
         }
-        if ("3".equals(value)) {
-            return ReserveQueryField.STATUS;
-        }
-        throw new BusinessException("查询条件无效，请输入 1、2 或 3。");
+        throw new BusinessException(title + "无效，请输入 1~" + values.length + "。");
     }
 
     static final class EndOfInputException extends RuntimeException {
+        @Serial
         private static final long serialVersionUID = 1L;
     }
 }
